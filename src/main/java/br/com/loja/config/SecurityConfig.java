@@ -1,0 +1,90 @@
+package br.com.loja.config;
+
+import br.com.loja.service.AdministradorUserDetailsService;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
+
+/**
+ * Decisões de segurança:
+ * <ul>
+ *   <li><b>Sessão por cookie</b> (e não JWT): o front-end é servido pelo mesmo servidor, então o
+ *       cookie HttpOnly é mais simples e mais seguro (o JavaScript não consegue ler o cookie) e o
+ *       logout invalida a sessão de verdade no servidor.</li>
+ *   <li><b>CSRF ligado</b>: como o navegador envia o cookie automaticamente, toda requisição que
+ *       altera estado (POST/PUT/DELETE) precisa do token CSRF, obtido em GET /api/auth/csrf e enviado
+ *       no cabeçalho X-CSRF-TOKEN.</li>
+ *   <li><b>Login via JSON</b> em POST /api/auth/login (ver AuthController) em vez do formulário
+ *       padrão do Spring, que redireciona para páginas HTML.</li>
+ *   <li><b>Respostas 401</b> em vez de redirecionar para uma tela de login: quem decide o que
+ *       mostrar é o front-end.</li>
+ * </ul>
+ */
+@Configuration
+public class SecurityConfig {
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityContextRepository securityContextRepository)
+            throws Exception {
+        http
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/api/saude", "/api/auth/**").permitAll()
+                        // Vitrine: só leitura (GET) é pública. POST/PUT/DELETE em /api/produtos caem no denyAll.
+                        .requestMatchers(HttpMethod.GET, "/api/produtos", "/api/produtos/*", "/api/loja").permitAll()
+                        .requestMatchers("/api/admin/**").hasRole(AdministradorUserDetailsService.PAPEL_ADMIN)
+                        // Negar por padrão: qualquer rota de API nova fica bloqueada até ser liberada aqui.
+                        .requestMatchers("/api/**").denyAll()
+                        // Demais caminhos são os arquivos estáticos do front-end (pasta static) e as
+                        // imagens dos produtos em /imagens/** (nomes aleatórios, impossíveis de adivinhar).
+                        .anyRequest().permitAll())
+                // O mesmo repositório usado aqui é usado pelo AuthController para gravar o login na sessão.
+                .securityContext(ctx -> ctx.securityContextRepository(securityContextRepository))
+                .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                .logout(logout -> logout
+                        .logoutUrl("/api/auth/logout")
+                        .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT))
+                        .deleteCookies("LOJA_SESSAO"))
+                // Desligados: não queremos telas HTML do Spring nem o pop-up de usuário/senha do navegador.
+                .formLogin(form -> form.disable())
+                .httpBasic(basic -> basic.disable());
+
+        return http.build();
+    }
+
+    /** Guarda a autenticação na sessão HTTP (identificada pelo cookie LOJA_SESSAO). */
+    @Bean
+    public SecurityContextRepository securityContextRepository() {
+        return new HttpSessionSecurityContextRepository();
+    }
+
+    /**
+     * BCrypt: algoritmo lento de propósito e com "salt" aleatório por senha, o que torna ataques de
+     * força bruta contra hashes vazados caros. Custo 10 (padrão) = ~100 ms por verificação.
+     */
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    /** Verifica e-mail/senha consultando a tabela de administradores e comparando o hash BCrypt. */
+    @Bean
+    public AuthenticationManager authenticationManager(UserDetailsService userDetailsService,
+                                                       PasswordEncoder passwordEncoder) {
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
+        provider.setPasswordEncoder(passwordEncoder);
+        return new ProviderManager(provider);
+    }
+}

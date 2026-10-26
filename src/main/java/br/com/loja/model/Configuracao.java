@@ -1,0 +1,166 @@
+package br.com.loja.model;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+
+/**
+ * Parâmetros usados no cálculo de custo. Existe uma única linha (id = 1), criada pela migração V3.
+ * Percentuais são números de 0 a 100 (10.00 = 10%).
+ */
+@Entity
+@Table(name = "configuracoes")
+public class Configuracao {
+
+    public static final int ID_UNICO = 1;
+
+    @Id
+    private Integer id;
+
+    @Column(name = "potencia_media_w", nullable = false, precision = 8, scale = 2)
+    private BigDecimal potenciaMediaW;
+
+    @Column(name = "preco_kwh", nullable = false, precision = 12, scale = 2)
+    private BigDecimal precoKwh;
+
+    @Column(name = "volume_largura_mm", nullable = false, precision = 7, scale = 2)
+    private BigDecimal volumeLarguraMm;
+
+    @Column(name = "volume_profundidade_mm", nullable = false, precision = 7, scale = 2)
+    private BigDecimal volumeProfundidadeMm;
+
+    @Column(name = "volume_altura_mm", nullable = false, precision = 7, scale = 2)
+    private BigDecimal volumeAlturaMm;
+
+    @Column(name = "valor_hora_maquina", nullable = false, precision = 12, scale = 2)
+    private BigDecimal valorHoraMaquina;
+
+    @Column(name = "valor_hora_mao_de_obra", nullable = false, precision = 12, scale = 2)
+    private BigDecimal valorHoraMaoDeObra;
+
+    @Column(name = "percentual_falhas", nullable = false, precision = 5, scale = 2)
+    private BigDecimal percentualFalhas;
+
+    @Column(name = "percentual_imposto", nullable = false, precision = 5, scale = 2)
+    private BigDecimal percentualImposto;
+
+    @Column(name = "percentual_taxa", nullable = false, precision = 5, scale = 2)
+    private BigDecimal percentualTaxa;
+
+    @Column(name = "margem_alvo", nullable = false, precision = 5, scale = 2)
+    private BigDecimal margemAlvo;
+
+    @Column(name = "atualizado_em", nullable = false)
+    private Instant atualizadoEm;
+
+    public Configuracao() {
+        this.id = ID_UNICO;
+        this.atualizadoEm = Instant.now();
+    }
+
+    @PreUpdate
+    void aoAtualizar() {
+        this.atualizadoEm = Instant.now();
+    }
+
+    public Integer getId() {
+        return id;
+    }
+
+    public BigDecimal getPotenciaMediaW() {
+        return potenciaMediaW;
+    }
+
+    public void setPotenciaMediaW(BigDecimal potenciaMediaW) {
+        this.potenciaMediaW = potenciaMediaW;
+    }
+
+    public BigDecimal getPrecoKwh() {
+        return precoKwh;
+    }
+
+    public void setPrecoKwh(BigDecimal precoKwh) {
+        this.precoKwh = precoKwh;
+    }
+
+    public BigDecimal getVolumeLarguraMm() {
+        return volumeLarguraMm;
+    }
+
+    public void setVolumeLarguraMm(BigDecimal volumeLarguraMm) {
+        this.volumeLarguraMm = volumeLarguraMm;
+    }
+
+    public BigDecimal getVolumeProfundidadeMm() {
+        return volumeProfundidadeMm;
+    }
+
+    public void setVolumeProfundidadeMm(BigDecimal volumeProfundidadeMm) {
+        this.volumeProfundidadeMm = volumeProfundidadeMm;
+    }
+
+    public BigDecimal getVolumeAlturaMm() {
+        return volumeAlturaMm;
+    }
+
+    public void setVolumeAlturaMm(BigDecimal volumeAlturaMm) {
+        this.volumeAlturaMm = volumeAlturaMm;
+    }
+
+    public BigDecimal getValorHoraMaquina() {
+        return valorHoraMaquina;
+    }
+
+    public void setValorHoraMaquina(BigDecimal valorHoraMaquina) {
+        this.valorHoraMaquina = valorHoraMaquina;
+    }
+
+    public BigDecimal getValorHoraMaoDeObra() {
+        return valorHoraMaoDeObra;
+    }
+
+    public void setValorHoraMaoDeObra(BigDecimal valorHoraMaoDeObra) {
+        this.valorHoraMaoDeObra = valorHoraMaoDeObra;
+    }
+
+    public BigDecimal getPercentualFalhas() {
+        return percentualFalhas;
+    }
+
+    public void setPercentualFalhas(BigDecimal percentualFalhas) {
+        this.percentualFalhas = percentualFalhas;
+    }
+
+    public BigDecimal getPercentualImposto() {
+        return percentualImposto;
+    }
+
+    public void setPercentualImposto(BigDecimal percentualImposto) {
+        this.percentualImposto = percentualImposto;
+    }
+
+    public BigDecimal getPercentualTaxa() {
+        return percentualTaxa;
+    }
+
+    public void setPercentualTaxa(BigDecimal percentualTaxa) {
+        this.percentualTaxa = percentualTaxa;
+    }
+
+    public BigDecimal getMargemAlvo() {
+        return margemAlvo;
+    }
+
+    public void setMargemAlvo(BigDecimal margemAlvo) {
+        this.margemAlvo = margemAlvo;
+    }
+
+    public Instant getAtualizadoEm() {
+        return atualizadoEm;
+    }
+}

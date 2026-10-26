@@ -1,0 +1,17 @@
+# Segredos locais: nunca versionar. Use o .env.example como modelo.
+.env
+
+# Imagens enviadas em desenvolvimento (ArmazenamentoLocalImagens)
+dados/
+
+# Build do Maven
+target/
+.mvn/wrapper/maven-wrapper.jar
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/

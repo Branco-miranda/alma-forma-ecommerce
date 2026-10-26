@@ -1,0 +1,27 @@
+# PostgreSQL para desenvolvimento local.
+# As credenciais vêm do arquivo .env (o docker compose o lê automaticamente).
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: loja-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NOME:-loja}
+      # ":?" faz o compose falhar com mensagem clara se a variável não estiver definida,
+      # em vez de subir o banco com credenciais vazias.
+      POSTGRES_USER: ${DB_USUARIO:?defina DB_USUARIO no arquivo .env}
+      POSTGRES_PASSWORD: ${DB_SENHA:?defina DB_SENHA no arquivo .env}
+    ports:
+      # Publicado só em 127.0.0.1: o banco não fica acessível para outras máquinas da rede.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # Volume nomeado: os dados sobrevivem a "docker compose down" (só somem com "down -v").
+      - dados-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  dados-postgres:

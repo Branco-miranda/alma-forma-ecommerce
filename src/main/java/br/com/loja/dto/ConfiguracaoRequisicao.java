@@ -1,0 +1,72 @@
+package br.com.loja.dto;
+
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotNull;
+
+import java.math.BigDecimal;
+
+/** Corpo de PUT /api/admin/configuracoes. Percentuais de 0 a 100 (10 = 10%). */
+public record ConfiguracaoRequisicao(
+
+        @NotNull(message = "Informe a potência média em W.")
+        @DecimalMin(value = "0.00", inclusive = false, message = "A potência deve ser maior que zero.")
+        @Digits(integer = 6, fraction = 2, message = "Potência inválida.")
+        BigDecimal potenciaMediaW,
+
+        @NotNull(message = "Informe o preço do kWh.")
+        @DecimalMin(value = "0.00", message = "O preço do kWh não pode ser negativo.")
+        @Digits(integer = 10, fraction = 2, message = "O preço do kWh deve ter no máximo 2 casas decimais.")
+        BigDecimal precoKwh,
+
+        @NotNull(message = "Informe a largura do volume de impressão.")
+        @DecimalMin(value = "0.00", inclusive = false, message = "A largura deve ser maior que zero.")
+        @Digits(integer = 5, fraction = 2, message = "Largura inválida.")
+        BigDecimal volumeLarguraMm,
+
+        @NotNull(message = "Informe a profundidade do volume de impressão.")
+        @DecimalMin(value = "0.00", inclusive = false, message = "A profundidade deve ser maior que zero.")
+        @Digits(integer = 5, fraction = 2, message = "Profundidade inválida.")
+        BigDecimal volumeProfundidadeMm,
+
+        @NotNull(message = "Informe a altura do volume de impressão.")
+        @DecimalMin(value = "0.00", inclusive = false, message = "A altura deve ser maior que zero.")
+        @Digits(integer = 5, fraction = 2, message = "Altura inválida.")
+        BigDecimal volumeAlturaMm,
+
+        @NotNull(message = "Informe o valor da hora-máquina.")
+        @DecimalMin(value = "0.00", message = "O valor da hora-máquina não pode ser negativo.")
+        @Digits(integer = 10, fraction = 2, message = "O valor da hora-máquina deve ter no máximo 2 casas decimais.")
+        BigDecimal valorHoraMaquina,
+
+        @NotNull(message = "Informe o valor da hora de mão de obra.")
+        @DecimalMin(value = "0.00", message = "O valor da hora de mão de obra não pode ser negativo.")
+        @Digits(integer = 10, fraction = 2, message = "O valor da hora de mão de obra deve ter no máximo 2 casas decimais.")
+        BigDecimal valorHoraMaoDeObra,
+
+        @NotNull(message = "Informe o % de falhas.")
+        @DecimalMin(value = "0.00", message = "O % de falhas não pode ser negativo.")
+        @DecimalMax(value = "99.99", message = "O % de falhas deve ser menor que 100.")
+        @Digits(integer = 2, fraction = 2, message = "Percentual inválido.")
+        BigDecimal percentualFalhas,
+
+        @NotNull(message = "Informe o % de imposto.")
+        @DecimalMin(value = "0.00", message = "O % de imposto não pode ser negativo.")
+        @DecimalMax(value = "99.99", message = "O % de imposto deve ser menor que 100.")
+        @Digits(integer = 2, fraction = 2, message = "Percentual inválido.")
+        BigDecimal percentualImposto,
+
+        @NotNull(message = "Informe o % de taxa.")
+        @DecimalMin(value = "0.00", message = "O % de taxa não pode ser negativo.")
+        @DecimalMax(value = "99.99", message = "O % de taxa deve ser menor que 100.")
+        @Digits(integer = 2, fraction = 2, message = "Percentual inválido.")
+        BigDecimal percentualTaxa,
+
+        @NotNull(message = "Informe a margem alvo.")
+        @DecimalMin(value = "0.00", message = "A margem alvo não pode ser negativa.")
+        @DecimalMax(value = "99.99", message = "A margem alvo deve ser menor que 100.")
+        @Digits(integer = 2, fraction = 2, message = "Percentual inválido.")
+        BigDecimal margemAlvo
+) {
+}

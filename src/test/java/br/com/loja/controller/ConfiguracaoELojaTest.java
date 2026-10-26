@@ -1,0 +1,41 @@
+package br.com.loja.controller;
+
+import br.com.loja.TesteDeIntegracao;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class ConfiguracaoELojaTest extends TesteDeIntegracao {
+
+    @Test
+    void configuracoesIniciaisVemDaMigracao() throws Exception {
+        mockMvc.perform(get("/api/admin/configuracoes").with(ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.potenciaMediaW").value(80.0))
+                .andExpect(jsonPath("$.precoKwh").value(0.9))
+                .andExpect(jsonPath("$.volumeLarguraMm").value(180.0))
+                .andExpect(jsonPath("$.volumeProfundidadeMm").value(180.0))
+                .andExpect(jsonPath("$.volumeAlturaMm").value(180.0));
+    }
+
+    @Test
+    void margemImpostoETaxaSomandoCemOuMaisSaoRecusados() throws Exception {
+        mockMvc.perform(put("/api/admin/configuracoes").with(ADMIN).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ComposicaoProdutoTest.configuracaoJson("180", "1.50", "20.00", "10", "20", "10", "70")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.margemAlvo").value("Margem alvo + imposto + taxa precisa ficar abaixo de 100%."));
+    }
+
+    @Test
+    void nomeDaLojaEPublico() throws Exception {
+        mockMvc.perform(get("/api/loja"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Alma Forma"));
+    }
+}
