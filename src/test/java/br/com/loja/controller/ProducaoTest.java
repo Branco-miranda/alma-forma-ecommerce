@@ -81,7 +81,7 @@ class ProducaoTest extends TesteDeIntegracao {
 
         mockMvc.perform(delete("/api/admin/filamentos/{id}", branco).with(ADMIN).with(csrf()))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.erro", containsString("usado em alguma variante")));
+                .andExpect(jsonPath("$.erro", containsString("é usado em alguma variante")));
     }
 
     @Test

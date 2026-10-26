@@ -178,7 +178,7 @@ class ComposicaoProdutoTest extends TesteDeIntegracao {
         return """
                 {"potenciaMediaW": 80, "precoKwh": 0.90, "volumeLarguraMm": 180, "volumeProfundidadeMm": 180,
                  "volumeAlturaMm": %s, "valorHoraMaquina": %s, "valorHoraMaoDeObra": %s, "percentualFalhas": %s,
-                 "percentualImposto": %s, "percentualTaxa": %s, "margemAlvo": %s}
+                 "percentualImposto": %s, "percentualTaxa": %s, "margemAlvo": %s, "percentualSinalPadrao": 50}
                 """.formatted(alturaMm, horaMaquina, maoDeObra, falhas, imposto, taxa, margem);
     }
 }

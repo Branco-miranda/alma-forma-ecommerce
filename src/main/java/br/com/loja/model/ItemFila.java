@@ -14,7 +14,10 @@ import jakarta.persistence.Table;
 
 import java.time.Instant;
 
-/** Item da fila de produção: imprimir N unidades de uma variante. */
+/**
+ * Item da fila de produção: imprimir N unidades de uma variante do catálogo, OU uma encomenda
+ * personalizada (exatamente um dos dois; garantido por CHECK no banco).
+ */
 @Entity
 @Table(name = "fila_producao")
 public class ItemFila {
@@ -23,9 +26,13 @@ public class ItemFila {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "variante_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "variante_id")
     private Variante variante;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "encomenda_id")
+    private Encomenda encomenda;
 
     @Column(nullable = false)
     private int quantidade;
@@ -52,12 +59,25 @@ public class ItemFila {
         this.criadoEm = Instant.now();
     }
 
+    /** Uma encomenda entra na fila como um único trabalho (quantidade 1), com origem ENCOMENDA. */
+    public static ItemFila paraEncomenda(Encomenda encomenda, int posicao) {
+        ItemFila item = new ItemFila(null, 1, OrigemItemFila.ENCOMENDA, posicao);
+        item.encomenda = encomenda;
+        return item;
+    }
+
     public Long getId() {
         return id;
     }
 
+    /** Null quando o item é uma encomenda. */
     public Variante getVariante() {
         return variante;
+    }
+
+    /** Null quando o item é uma variante do catálogo. */
+    public Encomenda getEncomenda() {
+        return encomenda;
     }
 
     public int getQuantidade() {

@@ -55,6 +55,10 @@ public class Configuracao {
     @Column(name = "margem_alvo", nullable = false, precision = 5, scale = 2)
     private BigDecimal margemAlvo;
 
+    /** Sinal sugerido nos orçamentos de encomendas (migração V4). */
+    @Column(name = "percentual_sinal_padrao", nullable = false, precision = 5, scale = 2)
+    private BigDecimal percentualSinalPadrao;
+
     @Column(name = "atualizado_em", nullable = false)
     private Instant atualizadoEm;
 
@@ -158,6 +162,14 @@ public class Configuracao {
 
     public void setMargemAlvo(BigDecimal margemAlvo) {
         this.margemAlvo = margemAlvo;
+    }
+
+    public BigDecimal getPercentualSinalPadrao() {
+        return percentualSinalPadrao;
+    }
+
+    public void setPercentualSinalPadrao(BigDecimal percentualSinalPadrao) {
+        this.percentualSinalPadrao = percentualSinalPadrao;
     }
 
     public Instant getAtualizadoEm() {

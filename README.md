@@ -6,6 +6,8 @@ AMS: uma cor por peça; produtos coloridos são montados com peças encaixadas).
 - **Etapa 1:** projeto Spring Boot, PostgreSQL com Flyway, login do administrador.
 - **Etapa 2:** produtos, imagens, rotas do admin e rotas públicas da vitrine.
 - **Etapa 3:** peças, variantes de cor, filamentos, custo calculado, produção, fila e configurações.
+- **Etapa 2B:** encomendas personalizadas (pedidos fora do catálogo ou com personalização que muda
+  o preço), com orçamento, aprovação pelo cliente e acompanhamento por link.
 - Painel administrativo e vitrine (telas) ainda não foram feitos.
 
 ## Pré-requisitos
@@ -132,6 +134,10 @@ Antes de cada teste, o banco é limpo e as configurações voltam aos valores da
 | GET    | `/api/produtos/{slug}`              | Detalhe com variantes; rascunho ou inexistente → 404 |
 | GET    | `/api/auth/csrf`                    | `{cabecalho, token}` do token CSRF |
 | POST   | `/api/auth/login`                   | Corpo `{"email","senha"}`; 200 ou 401 (exige CSRF) |
+| POST   | `/api/encomendas`                   | Pede uma encomenda personalizada (formulário multipart, exige CSRF); devolve o `token` |
+| GET    | `/api/encomendas/{token}`           | Acompanhamento: status, orçamento e prazo |
+| POST   | `/api/encomendas/{token}/aprovar`   | Cliente aprova o orçamento (exige CSRF) |
+| POST   | `/api/encomendas/{token}/recusar`   | Cliente recusa o orçamento (exige CSRF) |
 
 **A API pública nunca mostra** custo, margem, observações de preparo, origem/licença do modelo,
 peças, filamentos ou componentes. Do estoque:
@@ -204,7 +210,79 @@ Corpo de criação/edição (só `nome` e `precoVenda` são obrigatórios):
 | GET/POST | `/api/admin/fila`                   | Fila com tempo estimado / adiciona `{"varianteId", "quantidade", "origem"}` (`ESTOQUE`, `ENCOMENDA` ou `PEDIDO`) no fim |
 | PUT    | `/api/admin/fila/ordem`               | `{"itemIds": [3, 1, 2]}` com todos os itens na nova ordem |
 | DELETE | `/api/admin/fila/{itemId}`            | Remove o item |
-| GET/PUT | `/api/admin/configuracoes`           | Parâmetros de custo e volume de impressão |
+| GET/PUT | `/api/admin/configuracoes`           | Parâmetros de custo, volume de impressão e % de sinal padrão das encomendas |
+
+**Encomendas personalizadas (admin)**
+
+| Método | Rota                                              | Descrição |
+|--------|---------------------------------------------------|-----------|
+| GET    | `/api/admin/encomendas?status=&pagina=0&tamanho=20` | Lista, mais recentes primeiro; `status` filtra |
+| GET    | `/api/admin/encomendas/{id}`                      | Tudo: cliente, imagens, estimativa com custo, orçamento, histórico, notas, próximos status permitidos |
+| PUT    | `/api/admin/encomendas/{id}/estimativa`           | Estimativa interna (não muda o status); devolve custo e preço sugerido |
+| PUT    | `/api/admin/encomendas/{id}/orcamento`            | Envia/refaz o orçamento → `ORCADA` |
+| POST   | `/api/admin/encomendas/{id}/status`               | `{"status": "...", "observacao": "..."}` |
+| POST   | `/api/admin/encomendas/{id}/notas`                | `{"texto": "..."}` nota interna |
+| GET    | `/api/admin/encomendas/{id}/imagens/{imagemId}`   | Imagem de referência (só com login) |
+
+## Encomendas personalizadas
+
+Para pedidos **fora do catálogo** ou com **personalização que muda o preço**. Produtos
+`SOB_ENCOMENDA` com preço fixo seguirão o fluxo normal de pedidos (etapa futura).
+
+**Formulário público** (`POST /api/encomendas`, `multipart/form-data`): `nome`, `email`,
+`whatsapp`, `descricao` (obrigatórios); `produtoBaseId` (produto **publicado**), `personalizacao`,
+`corDesejada`, `medidasAproximadas` (opcionais); até **3 imagens** no campo `imagens` (JPEG, PNG ou
+WEBP conferidos pelo conteúdo, até 5 MB cada); e o campo isca `website`, que deve ficar **escondido
+e vazio** no HTML. A resposta traz o `token` do link de acompanhamento.
+
+```js
+const dados = new FormData(formulario); // inclui o input escondido "website"
+await fetch('/api/encomendas', { method: 'POST', headers: { [cabecalho]: token }, body: dados });
+```
+
+**Proteções do formulário:**
+
+- **Limite:** 5 encomendas por hora por IP e 3 por e-mail em 24 h (configurável em
+  `loja.encomendas.*`); acima disso, 429.
+- **Campo isca:** se vier preenchido, a resposta finge sucesso, mas nada é gravado (para o robô não
+  aprender a contornar).
+- **Token:** tem 256 bits aleatórios (43 caracteres) e é impossível de adivinhar. Quem tem o link
+  acompanha a encomenda.
+
+**Fluxo de status** (transições fora dele respondem 409; todo passo fica no histórico com data e
+autor: e-mail do admin, `cliente` ou `sistema`):
+
+```
+SOLICITADA → EM_ANALISE → ORCADA → APROVADA_PELO_CLIENTE → AGUARDANDO_SINAL → SINAL_PAGO
+  → NA_FILA → EM_PRODUCAO → PRONTA → ENVIADA → CONCLUIDA      (PRONTA → CONCLUIDA: retirada em mãos)
+
+SOLICITADA → ORCADA (orçar direto)   ORCADA → ORCADA (novo orçamento)   ORCADA → EM_ANALISE (rever)
+RECUSADA: até o orçamento ser aprovado (pelo admin ou pelo cliente)
+CANCELADA: de qualquer status até EM_PRODUCAO
+CONCLUIDA, RECUSADA e CANCELADA são finais
+```
+
+- `ORCADA` só pelo endpoint de orçamento, porque ele exige valor, sinal, prazo e validade.
+- Aprovar exige orçamento **dentro da validade** (pelo link ou pelo admin, quando o cliente
+  aprova pelo WhatsApp).
+- **`SINAL_PAGO`** (por ora marcado pelo admin; o pagamento real virá depois): cria o item na fila
+  de produção com origem `ENCOMENDA` e a encomenda passa **sozinha** para `NA_FILA`.
+- `PRONTA` ou `CANCELADA` tiram a encomenda da fila.
+
+**Orçamento:** `valorTotal`, `percentualSinal` (vazio = sinal padrão das configurações, 50%),
+`prazoDias`, `validadeDias` (vale até hoje + N dias, no fuso de São Paulo) e `observacaoCliente`.
+
+**Estimativa de custo (interna):** tempo de impressão e de montagem, filamentos e gramas, embalagem
+e componentes **da encomenda inteira**. O custo e o preço sugerido saem da mesma fórmula dos produtos.
+Se a encomenda tiver produto base, o admin vê também o custo de cada variante dele. Os tempos da
+estimativa alimentam o tempo da fila de produção.
+
+**O cliente nunca vê** custo, estimativa, preço sugerido, notas internas, quem mudou cada status,
+nem os próprios e-mail e WhatsApp (o link pode ser repassado a outra pessoa).
+
+**Avisos:** a interface `Notificador` tem hoje só a implementação `NotificadorLog`, que registra no
+log o que seria enviado (com o e-mail mascarado e sem o token). O e-mail real será outra implementação.
+Os avisos só saem depois que a transação foi gravada.
 
 ### Imagens dos produtos
 
@@ -330,6 +408,24 @@ src/main/resources/
 - **Configurações numa tabela de linha única** (`id = 1`, garantido por `CHECK`).
 - **Seed só no perfil `dev`** e só com o banco sem produtos.
 
+### Etapa 2B (encomendas personalizadas)
+
+- **Custo por estimativa no orçamento**: encomendas fora do catálogo não têm peças cadastradas,
+  então o admin informa tempos, filamentos e custos estimados; a fórmula é a mesma dos produtos.
+- **`SINAL_PAGO` passa sozinho para `NA_FILA`** ao criar o item na fila.
+- **Sinal padrão de 50%** (configurável), porque peças personalizadas não podem ser revendidas.
+- **Item da fila aponta para uma variante OU para uma encomenda** (um `CHECK` garante exatamente
+  um dos dois; um índice único impede a mesma encomenda duas vezes na fila).
+- **Imagens de referência não são públicas**: podem ser fotos pessoais do cliente. Ficam em
+  `encomendas/` no armazenamento, e só a subpasta `produtos/` é servida em `/imagens/`. O admin
+  as vê por rota com login.
+- **IP não é gravado no banco** (dado pessoal, LGPD): o limite por IP é contado em memória. Ele
+  zera ao reiniciar e não é compartilhado entre instâncias, o que é aceitável para um único servidor.
+  O limite por e-mail usa o banco.
+- **Campo isca finge sucesso** em vez de responder erro.
+- **Notificações depois do commit**, para nunca avisar algo que não foi gravado.
+- **Datas de validade no fuso de São Paulo**, e não no do servidor (que pode estar em UTC).
+
 ### Dependências e por que cada uma existe
 
 | Dependência                     | Motivo                                                       |
@@ -346,7 +442,7 @@ src/main/resources/
 | `spring-boot-testcontainers` (teste)        | Liga o contêiner do PostgreSQL ao Spring automaticamente |
 | `testcontainers-postgresql` (teste)         | Sobe o PostgreSQL em Docker durante os testes    |
 
-A etapa 3 não adicionou nenhuma dependência.
+As etapas 3 e 2B não adicionaram nenhuma dependência.
 
 ## Pendências conhecidas
 
@@ -359,4 +455,10 @@ A etapa 3 não adicionou nenhuma dependência.
 - Licenças livres: muitas (ex.: Creative Commons **NC**) **proíbem uso comercial**, e outras
   (ex.: **BY**) exigem crédito visível ao autor. Hoje origem e crédito são só internos; confira
   a licença antes de vender e decida se o crédito deve aparecer na vitrine.
-- Frete (Melhor Envio) e pagamento (Pix e cartão via gateway) virão em etapas futuras.
+- Frete (Melhor Envio) e pagamento (Pix e cartão via gateway) virão em etapas futuras; o sinal das
+  encomendas hoje é marcado como pago manualmente pelo admin.
+- **Atrás de um proxy reverso** (Nginx, Cloudflare, plataforma de hospedagem), o IP que chega à
+  aplicação é o do proxy, e o limite por IP valeria para todos os clientes juntos. Ao publicar,
+  configure `server.forward-headers-strategy=native` (ou `framework`) **somente se** o proxy for
+  confiável e sobrescrever o `X-Forwarded-For`. Sem proxy, não ative: o cliente poderia forjar o IP.
+- E-mail real no lugar do `NotificadorLog`.

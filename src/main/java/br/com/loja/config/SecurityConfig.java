@@ -44,6 +44,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/saude", "/api/auth/**").permitAll()
                         // Vitrine: só leitura (GET) é pública. POST/PUT/DELETE em /api/produtos caem no denyAll.
                         .requestMatchers(HttpMethod.GET, "/api/produtos", "/api/produtos/*", "/api/loja").permitAll()
+                        // Encomendas personalizadas: o cliente cria e acompanha pelo token (sem login).
+                        .requestMatchers(HttpMethod.POST, "/api/encomendas", "/api/encomendas/*/aprovar",
+                                "/api/encomendas/*/recusar").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/encomendas/*").permitAll()
                         .requestMatchers("/api/admin/**").hasRole(AdministradorUserDetailsService.PAPEL_ADMIN)
                         // Negar por padrão: qualquer rota de API nova fica bloqueada até ser liberada aqui.
                         .requestMatchers("/api/**").denyAll()

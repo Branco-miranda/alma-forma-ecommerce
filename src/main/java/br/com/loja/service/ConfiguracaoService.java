@@ -53,6 +53,7 @@ public class ConfiguracaoService {
         c.setPercentualImposto(r.percentualImposto());
         c.setPercentualTaxa(r.percentualTaxa());
         c.setMargemAlvo(r.margemAlvo());
+        c.setPercentualSinalPadrao(r.percentualSinalPadrao());
         repository.flush(); // grava agora para a resposta trazer o atualizado_em novo
         return ConfiguracaoResposta.de(c);
     }

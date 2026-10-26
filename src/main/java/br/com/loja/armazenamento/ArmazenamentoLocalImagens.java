@@ -49,6 +49,15 @@ public class ArmazenamentoLocalImagens implements ArmazenamentoImagens {
     }
 
     @Override
+    public byte[] ler(String chave) {
+        try {
+            return Files.readAllBytes(resolver(chave));
+        } catch (IOException e) {
+            throw new ArmazenamentoException("Falha ao ler a imagem " + chave, e);
+        }
+    }
+
+    @Override
     public void remover(String chave) {
         try {
             Files.deleteIfExists(resolver(chave));

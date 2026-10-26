@@ -17,6 +17,7 @@ public record ConfiguracaoResposta(
         BigDecimal percentualImposto,
         BigDecimal percentualTaxa,
         BigDecimal margemAlvo,
+        BigDecimal percentualSinalPadrao,
         Instant atualizadoEm
 ) {
 
@@ -24,6 +25,6 @@ public record ConfiguracaoResposta(
         return new ConfiguracaoResposta(c.getPotenciaMediaW(), c.getPrecoKwh(), c.getVolumeLarguraMm(),
                 c.getVolumeProfundidadeMm(), c.getVolumeAlturaMm(), c.getValorHoraMaquina(),
                 c.getValorHoraMaoDeObra(), c.getPercentualFalhas(), c.getPercentualImposto(),
-                c.getPercentualTaxa(), c.getMargemAlvo(), c.getAtualizadoEm());
+                c.getPercentualTaxa(), c.getMargemAlvo(), c.getPercentualSinalPadrao(), c.getAtualizadoEm());
     }
 }

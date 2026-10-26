@@ -67,6 +67,12 @@ public record ConfiguracaoRequisicao(
         @DecimalMin(value = "0.00", message = "A margem alvo não pode ser negativa.")
         @DecimalMax(value = "99.99", message = "A margem alvo deve ser menor que 100.")
         @Digits(integer = 2, fraction = 2, message = "Percentual inválido.")
-        BigDecimal margemAlvo
+        BigDecimal margemAlvo,
+
+        @NotNull(message = "Informe o % de sinal padrão das encomendas.")
+        @DecimalMin(value = "0.00", inclusive = false, message = "O % de sinal deve ser maior que zero.")
+        @DecimalMax(value = "100.00", message = "O % de sinal deve ser no máximo 100.")
+        @Digits(integer = 3, fraction = 2, message = "Percentual inválido.")
+        BigDecimal percentualSinalPadrao
 ) {
 }

@@ -6,6 +6,8 @@ import br.com.loja.dto.ErroValidacaoResposta;
 import br.com.loja.service.excecao.CampoInvalidoException;
 import br.com.loja.service.excecao.ConflitoException;
 import br.com.loja.service.excecao.FilamentoInsuficienteException;
+import br.com.loja.service.excecao.LimiteExcedidoException;
+import br.com.loja.service.excecao.TransicaoInvalidaException;
 import br.com.loja.service.excecao.ImagemMuitoGrandeException;
 import br.com.loja.service.excecao.RecursoNaoEncontradoException;
 import br.com.loja.service.excecao.RegraDeNegocioException;
@@ -14,7 +16,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
-import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.validation.BindException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -32,9 +34,10 @@ import java.util.Map;
 @RestControllerAdvice
 public class TratadorDeErros {
 
-    @ExceptionHandler(MethodArgumentNotValidException.class)
+    /** Cobre JSON (@RequestBody) e formulários (@ModelAttribute): MethodArgumentNotValidException é uma BindException. */
+    @ExceptionHandler(BindException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public ErroValidacaoResposta validacao(MethodArgumentNotValidException e) {
+    public ErroValidacaoResposta validacao(BindException e) {
         Map<String, String> campos = new LinkedHashMap<>();
         for (FieldError erro : e.getBindingResult().getFieldErrors()) {
             campos.putIfAbsent(erro.getField(), erro.getDefaultMessage());
@@ -47,6 +50,18 @@ public class TratadorDeErros {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErroValidacaoResposta campoInvalido(CampoInvalidoException e) {
         return new ErroValidacaoResposta("Dados inválidos.", Map.of(e.getCampo(), e.getMessage()));
+    }
+
+    @ExceptionHandler(TransicaoInvalidaException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErroResposta transicaoInvalida(TransicaoInvalidaException e) {
+        return new ErroResposta(e.getMessage());
+    }
+
+    @ExceptionHandler(LimiteExcedidoException.class)
+    @ResponseStatus(HttpStatus.TOO_MANY_REQUESTS)
+    public ErroResposta limiteExcedido(LimiteExcedidoException e) {
+        return new ErroResposta(e.getMessage());
     }
 
     @ExceptionHandler(FilamentoInsuficienteException.class)

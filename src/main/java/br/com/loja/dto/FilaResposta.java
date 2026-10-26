@@ -11,8 +11,13 @@ import java.util.List;
 public record FilaResposta(List<Item> itens, int tempoImpressaoTotalMin, int tempoMontagemTotalMin,
                            int tempoTotalMin) {
 
+    /**
+     * Um item é uma variante do catálogo (varianteId, sku, produto, variante preenchidos) ou uma
+     * encomenda personalizada (encomendaId e descricao preenchidos; tempo vem da estimativa do
+     * orçamento, ou 0 se não houver).
+     */
     public record Item(Long id, int posicao, Long varianteId, String sku, String produto, String variante,
-                       int quantidade, OrigemItemFila origem, int tempoImpressaoMin, int tempoMontagemMin,
-                       int tempoTotalMin) {
+                       Long encomendaId, String descricao, int quantidade, OrigemItemFila origem,
+                       int tempoImpressaoMin, int tempoMontagemMin, int tempoTotalMin) {
     }
 }

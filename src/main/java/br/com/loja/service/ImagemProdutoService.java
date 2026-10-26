@@ -6,17 +6,13 @@ import br.com.loja.dto.ProdutoAdminResposta;
 import br.com.loja.model.ImagemProduto;
 import br.com.loja.model.Produto;
 import br.com.loja.repository.ProdutoRepository;
-import br.com.loja.service.excecao.ImagemMuitoGrandeException;
 import br.com.loja.service.excecao.RecursoNaoEncontradoException;
 import br.com.loja.service.excecao.RegraDeNegocioException;
-import br.com.loja.service.excecao.TipoImagemNaoSuportadoException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayInputStream;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -42,35 +38,31 @@ public class ImagemProdutoService {
     private final ProdutoMapeador mapeador;
     private final ArmazenamentoImagens armazenamento;
     private final ImagensProperties propriedades;
+    private final ValidadorDeImagem validador;
 
     public ImagemProdutoService(ProdutoService produtoService, ProdutoRepository produtoRepository,
                                 ProdutoMapeador mapeador, ArmazenamentoImagens armazenamento,
-                                ImagensProperties propriedades) {
+                                ImagensProperties propriedades, ValidadorDeImagem validador) {
         this.produtoService = produtoService;
         this.produtoRepository = produtoRepository;
         this.mapeador = mapeador;
         this.armazenamento = armazenamento;
         this.propriedades = propriedades;
+        this.validador = validador;
     }
 
     @Transactional
     public ProdutoAdminResposta adicionar(Long produtoId, MultipartFile arquivo) {
         Produto produto = produtoService.buscarEntidade(produtoId);
 
-        if (arquivo == null || arquivo.isEmpty()) {
-            throw new RegraDeNegocioException("Envie um arquivo de imagem no campo \"arquivo\".");
-        }
-        if (arquivo.getSize() > propriedades.tamanhoMaximo().toBytes()) {
-            throw new ImagemMuitoGrandeException("A imagem deve ter no máximo " + propriedades.tamanhoMaximo() + ".");
-        }
         if (produto.getImagens().size() >= propriedades.maxPorProduto()) {
             throw new RegraDeNegocioException(
                     "O produto já tem o máximo de " + propriedades.maxPorProduto() + " imagens.");
         }
 
-        byte[] conteudo = lerConteudo(arquivo);
-        TipoImagem tipo = TipoImagem.detectar(conteudo).orElseThrow(() ->
-                new TipoImagemNaoSuportadoException("Formato de imagem não suportado. Envie JPEG, PNG ou WEBP."));
+        ValidadorDeImagem.ImagemValidada imagem = validador.validar(arquivo, "arquivo");
+        byte[] conteudo = imagem.conteudo();
+        TipoImagem tipo = imagem.tipo();
 
         // Nome gerado pelo sistema (UUID): ignora o nome original, que pode conter caracteres perigosos.
         String chave = "produtos/" + produto.getId() + "/" + UUID.randomUUID() + "." + tipo.getExtensao();
@@ -154,13 +146,5 @@ public class ImagemProdutoService {
 
     private static List<ImagemProduto> ordenadas(Produto produto) {
         return produto.getImagens().stream().sorted(ORDEM_EXIBICAO).toList();
-    }
-
-    private static byte[] lerConteudo(MultipartFile arquivo) {
-        try {
-            return arquivo.getBytes();
-        } catch (IOException e) {
-            throw new UncheckedIOException("Falha ao ler o arquivo enviado", e);
-        }
     }
 }

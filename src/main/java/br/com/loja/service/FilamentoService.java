@@ -55,9 +55,9 @@ public class FilamentoService {
     @Transactional
     public void excluir(Long id) {
         Filamento filamento = buscarEntidade(id);
-        if (repository.estaEmUso(id)) {
+        if (repository.estaEmUso(id) || repository.estaEmEstimativa(id)) {
             throw new ConflitoException("O filamento \"" + filamento.getNome()
-                    + "\" é usado em alguma variante. Troque o filamento nas variantes antes de excluir.");
+                    + "\" é usado em alguma variante ou estimativa de encomenda. Troque-o antes de excluir.");
         }
         repository.delete(filamento);
     }

@@ -2,6 +2,8 @@ package br.com.loja.service;
 
 import br.com.loja.dto.FilaResposta;
 import br.com.loja.dto.ItemFilaRequisicao;
+import br.com.loja.model.Encomenda;
+import br.com.loja.model.EstimativaCusto;
 import br.com.loja.model.ItemFila;
 import br.com.loja.model.Produto;
 import br.com.loja.model.Variante;
@@ -82,13 +84,43 @@ public class FilaProducaoService {
         return new FilaResposta(respostas, impressao, montagem, impressao + montagem);
     }
 
+    /** Encomenda com sinal pago entra no fim da fila (uma única vez). */
+    @Transactional
+    public void adicionarEncomenda(Encomenda encomenda) {
+        if (repository.findByEncomendaId(encomenda.getId()).isPresent()) {
+            return;
+        }
+        int proximaPosicao = repository.findAllByOrderByPosicaoAscIdAsc().stream()
+                .mapToInt(ItemFila::getPosicao).max().orElse(-1) + 1;
+        repository.save(ItemFila.paraEncomenda(encomenda, proximaPosicao));
+    }
+
+    /** Tira a encomenda da fila, se estiver lá (encomenda pronta ou cancelada). */
+    @Transactional
+    public void removerEncomenda(Long encomendaId) {
+        repository.findByEncomendaId(encomendaId).ifPresent(item -> remover(item.getId()));
+    }
+
     private static FilaResposta.Item paraItem(ItemFila item) {
+        if (item.getEncomenda() != null) {
+            return paraItemDeEncomenda(item, item.getEncomenda());
+        }
         Variante variante = item.getVariante();
         Produto produto = variante.getProduto();
         int impressao = produto.getTempoImpressaoTotalMin() * item.getQuantidade();
         int montagem = produto.getTempoMontagemMin() * item.getQuantidade();
         return new FilaResposta.Item(item.getId(), item.getPosicao(), variante.getId(), variante.getSku(),
-                produto.getNome(), variante.getNome(), item.getQuantidade(), item.getOrigem(), impressao, montagem,
-                impressao + montagem);
+                produto.getNome(), variante.getNome(), null, null, item.getQuantidade(), item.getOrigem(),
+                impressao, montagem, impressao + montagem);
+    }
+
+    private static FilaResposta.Item paraItemDeEncomenda(ItemFila item, Encomenda encomenda) {
+        int impressao = encomenda.getEstimativa().map(EstimativaCusto::getTempoImpressaoMin).orElse(0);
+        int montagem = encomenda.getEstimativa().map(EstimativaCusto::getTempoMontagemMin).orElse(0);
+        String descricao = encomenda.getDescricao().length() > 80
+                ? encomenda.getDescricao().substring(0, 80) + "…" : encomenda.getDescricao();
+        return new FilaResposta.Item(item.getId(), item.getPosicao(), null, null,
+                "Encomenda #" + encomenda.getId() + " – " + encomenda.getClienteNome(), null, encomenda.getId(),
+                descricao, item.getQuantidade(), item.getOrigem(), impressao, montagem, impressao + montagem);
     }
 }
