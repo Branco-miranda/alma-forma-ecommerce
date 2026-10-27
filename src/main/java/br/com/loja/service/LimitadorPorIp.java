@@ -10,12 +10,13 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Conta, em memória, quantas encomendas cada IP criou na última hora.
+ * Conta, em memória, quantas criações (encomendas, pedidos) cada IP fez na última hora. A chave
+ * leva um prefixo ("encomenda:", "pedido:"), para cada limite ser contado à parte.
  *
  * <p>Decisão: o IP <b>não é gravado no banco</b> (é dado pessoal, pela LGPD). O custo é que a
  * contagem zera se a aplicação reiniciar e não é compartilhada entre várias instâncias, o que é
  * aceitável para um limite anti-abuso numa loja com um único servidor. O limite por e-mail, que
- * já é gravado na encomenda, é conferido no banco.
+ * já é gravado na encomenda e no pedido, é conferido no banco.
  */
 @Component
 public class LimitadorPorIp {

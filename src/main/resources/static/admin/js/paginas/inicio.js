@@ -18,12 +18,14 @@ async function iniciar() {
     substituir(tela.conteudo, numeros, listas);
 
     const cartoes = {
+        pedidos: novoCartao('Pedidos aguardando pagamento', 'pedidos.html?status=AGUARDANDO_PAGAMENTO', 'Ver pedidos'),
         filamentos: novoCartao('Filamentos abaixo do mínimo', 'filamentos.html', 'Ver filamentos'),
         fila: novoCartao('Fila de produção', 'producao.html', 'Abrir produção'),
         novas: novoCartao('Encomendas novas', 'encomendas.html?status=SOLICITADA', 'Ver todas'),
         aguardando: novoCartao('Encomendas aguardando o cliente', 'encomendas.html', 'Ver encomendas'),
     };
     const resumos = {
+        pedidos: novoResumo('Pedidos aguardando pagamento'),
         filamentos: novoResumo('Filamentos abaixo do mínimo'),
         fila: novoResumo('Itens na fila'),
         novas: novoResumo('Encomendas novas'),
@@ -31,6 +33,18 @@ async function iniciar() {
     };
     Object.values(resumos).forEach(r => numeros.append(r.coluna));
     Object.values(cartoes).forEach(c => listas.append(c.coluna));
+
+    carregar(cartoes.pedidos, resumos.pedidos,
+        () => api.get('/api/admin/pedidos' + query({status: 'AGUARDANDO_PAGAMENTO', tamanho: 6})), pagina => {
+            resumos.pedidos.definir(pagina.totalElementos, 'confirme o pagamento');
+            return pagina.conteudo.length === 0 ? vazio('Nenhum pedido aguardando pagamento.')
+                : lista(pagina.conteudo.map(p => el('a', {class: 'list-group-item list-group-item-action',
+                        href: `pedido.html?id=${encodeURIComponent(p.id)}`},
+                    el('div', {class: 'd-flex justify-content-between gap-2'},
+                        el('div', {class: 'text-truncate'}, el('strong', {texto: `#${p.id} ${p.clienteNome}`}),
+                            el('div', {class: 'af-subtitulo', texto: p.pagarAte ? `pagar até ${dataHora(p.pagarAte)}` : ''})),
+                        el('span', {class: 'af-tabular', texto: reais(p.total)})))));
+        });
 
     carregar(cartoes.filamentos, resumos.filamentos, () => api.get('/api/admin/filamentos'), filamentos => {
         const abaixo = filamentos.filter(f => f.abaixoDoMinimo);
@@ -78,7 +92,7 @@ function encomendaLinha(e) {
 function novoResumo(rotulo) {
     const valor = el('div', {class: 'af-numero-grande', texto: '…'});
     const detalhe = el('div', {class: 'af-subtitulo'});
-    const coluna = el('div', {class: 'col-6 col-lg-3'},
+    const coluna = el('div', {class: 'col-6 col-lg'},
         el('div', {class: 'card card-sm'}, el('div', {class: 'card-body'},
             el('div', {class: 'af-subtitulo', texto: rotulo}), valor, detalhe)));
     return {

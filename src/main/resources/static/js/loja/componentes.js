@@ -17,6 +17,17 @@ export function cardProduto(p) {
                         : null))));
 }
 
+/** O que cada status do pedido significa para o cliente. */
+export const STATUS_PEDIDO = {
+    AGUARDANDO_PAGAMENTO: ['Aguardando pagamento', 'Vamos enviar os dados para pagamento. Assim que for confirmado, seu pedido segue.'],
+    PAGO: ['Pagamento confirmado', 'Recebemos seu pagamento. Obrigado!'],
+    EM_PRODUCAO: ['Em produção', 'Suas peças estão sendo impressas e montadas.'],
+    PRONTO_PARA_ENVIO: ['Pronto para envio', 'Seu pedido está embalado e vai ser postado.'],
+    ENVIADO: ['Enviado', 'Seu pedido está a caminho.'],
+    ENTREGUE: ['Entregue', 'Pedido entregue. Obrigado pela compra!'],
+    CANCELADO: ['Cancelado', 'Este pedido foi cancelado.'],
+};
+
 /** O que cada status da encomenda significa para o cliente. */
 export const STATUS_ENCOMENDA = {
     SOLICITADA: ['Recebida', 'Recebemos seu pedido e vamos analisar em breve.'],

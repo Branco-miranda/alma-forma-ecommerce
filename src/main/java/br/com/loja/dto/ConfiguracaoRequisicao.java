@@ -3,6 +3,8 @@ package br.com.loja.dto;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
@@ -73,6 +75,26 @@ public record ConfiguracaoRequisicao(
         @DecimalMin(value = "0.00", inclusive = false, message = "O % de sinal deve ser maior que zero.")
         @DecimalMax(value = "100.00", message = "O % de sinal deve ser no máximo 100.")
         @Digits(integer = 3, fraction = 2, message = "Percentual inválido.")
-        BigDecimal percentualSinalPadrao
+        BigDecimal percentualSinalPadrao,
+
+        @NotNull(message = "Informe o valor do frete.")
+        @DecimalMin(value = "0.00", message = "O frete não pode ser negativo.")
+        @Digits(integer = 10, fraction = 2, message = "O frete deve ter no máximo 2 casas decimais.")
+        BigDecimal freteValor,
+
+        @NotNull(message = "Informe o prazo do frete em dias úteis.")
+        @Min(value = 0, message = "O prazo do frete não pode ser negativo.")
+        @Max(value = 90, message = "O prazo do frete deve ser de no máximo 90 dias úteis.")
+        Integer fretePrazoDias,
+
+        @NotNull(message = "Informe os dias de preparo da pronta entrega.")
+        @Min(value = 0, message = "O preparo não pode ser negativo.")
+        @Max(value = 30, message = "O preparo deve ser de no máximo 30 dias úteis.")
+        Integer preparoProntaEntregaDias,
+
+        @NotNull(message = "Informe o prazo para pagamento em minutos.")
+        @Min(value = 5, message = "O prazo para pagamento deve ser de pelo menos 5 minutos.")
+        @Max(value = 10080, message = "O prazo para pagamento deve ser de no máximo 7 dias (10080 minutos).")
+        Integer expiracaoReservaMinutos
 ) {
 }

@@ -54,6 +54,10 @@ public class ConfiguracaoService {
         c.setPercentualTaxa(r.percentualTaxa());
         c.setMargemAlvo(r.margemAlvo());
         c.setPercentualSinalPadrao(r.percentualSinalPadrao());
+        c.setFreteValor(r.freteValor());
+        c.setFretePrazoDias(r.fretePrazoDias());
+        c.setPreparoProntaEntregaDias(r.preparoProntaEntregaDias());
+        c.setExpiracaoReservaMinutos(r.expiracaoReservaMinutos());
         repository.flush(); // grava agora para a resposta trazer o atualizado_em novo
         return ConfiguracaoResposta.de(c);
     }

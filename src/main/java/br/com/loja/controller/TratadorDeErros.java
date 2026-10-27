@@ -1,5 +1,6 @@
 package br.com.loja.controller;
 
+import br.com.loja.cep.CepIndisponivelException;
 import br.com.loja.dto.ErroFilamentoInsuficienteResposta;
 import br.com.loja.dto.ErroResposta;
 import br.com.loja.dto.ErroValidacaoResposta;
@@ -56,6 +57,13 @@ public class TratadorDeErros {
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErroResposta transicaoInvalida(TransicaoInvalidaException e) {
         return new ErroResposta(e.getMessage());
+    }
+
+    /** Serviço de CEP fora do ar: a vitrine deixa o cliente preencher cidade e estado à mão. */
+    @ExceptionHandler(CepIndisponivelException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public ErroResposta cepIndisponivel(CepIndisponivelException e) {
+        return new ErroResposta("Não foi possível consultar o CEP agora. Preencha cidade e estado à mão.");
     }
 
     @ExceptionHandler(LimiteExcedidoException.class)

@@ -63,8 +63,11 @@ function conteudo(carrinho) {
                 el('span', {texto: `Total (${carrinho.quantidadeItens} ${carrinho.quantidadeItens === 1 ? 'item' : 'itens'})`}),
                 el('span', {texto: reais(carrinho.total)})),
             indisponiveis ? el('p', {class: 'aviso aviso-erro', texto: 'Alguns itens não estão disponíveis. Ajuste ou remova para continuar.'}) : null,
-            el('p', {class: 'suave', texto: 'O frete e o pagamento entram no fechamento do pedido, que chega em breve.'}),
-            el('a', {class: 'botao botao-largo', href: '/produtos.html', texto: 'Continuar comprando'})));
+            el('p', {class: 'suave', texto: 'O frete e a data estimada de entrega aparecem no próximo passo.'}),
+            carrinho.podeFinalizar
+                ? el('a', {class: 'botao botao-comprar botao-largo', href: '/checkout.html', texto: 'Finalizar compra'})
+                : el('button', {class: 'botao botao-comprar botao-largo', type: 'button', disabled: true, texto: 'Finalizar compra'}),
+            el('a', {class: 'botao botao-largo secao', href: '/produtos.html', texto: 'Continuar comprando'})));
 }
 
 function item(i) {

@@ -34,6 +34,11 @@ public class ItemFila {
     @JoinColumn(name = "encomenda_id")
     private Encomenda encomenda;
 
+    /** Preenchido quando o item veio de um pedido pago (item sob encomenda). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "pedido_id")
+    private Pedido pedido;
+
     @Column(nullable = false)
     private int quantidade;
 
@@ -66,8 +71,20 @@ public class ItemFila {
         return item;
     }
 
+    /** Item sob encomenda de um pedido pago: a variante, na quantidade comprada, com origem PEDIDO. */
+    public static ItemFila paraPedido(Pedido pedido, Variante variante, int quantidade, int posicao) {
+        ItemFila item = new ItemFila(variante, quantidade, OrigemItemFila.PEDIDO, posicao);
+        item.pedido = pedido;
+        return item;
+    }
+
     public Long getId() {
         return id;
+    }
+
+    /** Null quando o item não veio de um pedido. */
+    public Pedido getPedido() {
+        return pedido;
     }
 
     /** Null quando o item é uma encomenda. */

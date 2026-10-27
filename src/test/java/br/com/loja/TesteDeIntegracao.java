@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, ConfiguracaoDeTeste.class})
 public abstract class TesteDeIntegracao {
 
     /** Simula um admin logado (o login em si é testado em AutenticacaoTest). */
@@ -47,12 +47,15 @@ public abstract class TesteDeIntegracao {
     @BeforeEach
     void limparBanco() {
         // CASCADE apaga também imagens, peças, variantes, componentes e tudo o que pertence às encomendas.
-        jdbcTemplate.execute("TRUNCATE TABLE fila_producao, encomendas, produtos, filamentos RESTART IDENTITY CASCADE");
+        jdbcTemplate.execute("TRUNCATE TABLE fila_producao, pedidos, encomendas, produtos, filamentos, funil_contagens "
+                + "RESTART IDENTITY CASCADE");
         jdbcTemplate.update("""
                 UPDATE configuracoes SET potencia_media_w = 80.00, preco_kwh = 0.90, volume_largura_mm = 180.00,
                        volume_profundidade_mm = 180.00, volume_altura_mm = 180.00, valor_hora_maquina = 1.50,
                        valor_hora_mao_de_obra = 20.00, percentual_falhas = 10.00, percentual_imposto = 6.00,
-                       percentual_taxa = 5.00, margem_alvo = 30.00, percentual_sinal_padrao = 50.00
+                       percentual_taxa = 5.00, margem_alvo = 30.00, percentual_sinal_padrao = 50.00,
+                       frete_valor = 25.00, frete_prazo_dias = 7, preparo_pronta_entrega_dias = 1,
+                       expiracao_reserva_minutos = 30
                  WHERE id = 1""");
         // O limite por IP fica em memória; zera para um teste não esbarrar no limite de outro.
         limitadorPorIp.limpar();

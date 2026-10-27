@@ -32,6 +32,33 @@ export const ACAO_STATUS_ENCOMENDA = {
     CANCELADA: 'Cancelar encomenda',
 };
 
+export const STATUS_PEDIDO = {
+    AGUARDANDO_PAGAMENTO: ['Aguardando pagamento', 'yellow'],
+    PAGO: ['Pago', 'lime'],
+    EM_PRODUCAO: ['Em produção', 'orange'],
+    PRONTO_PARA_ENVIO: ['Pronto para envio', 'cyan'],
+    ENVIADO: ['Enviado', 'indigo'],
+    ENTREGUE: ['Entregue', 'green'],
+    CANCELADO: ['Cancelado', 'secondary'],
+};
+
+export const ACAO_STATUS_PEDIDO = {
+    PAGO: 'Marcar como pago',
+    EM_PRODUCAO: 'Iniciar produção',
+    PRONTO_PARA_ENVIO: 'Pronto para envio',
+    ENVIADO: 'Marcar como enviado',
+    ENTREGUE: 'Marcar como entregue',
+    CANCELADO: 'Cancelar pedido',
+};
+
+export const ETAPA_FUNIL = {
+    PRODUTO_VISTO: 'Produto visto',
+    CARRINHO_ADICIONADO: 'Adicionou ao carrinho',
+    CHECKOUT_INICIADO: 'Iniciou o checkout',
+    PEDIDO_CRIADO: 'Pedido criado',
+    PEDIDO_PAGO: 'Pedido pago',
+};
+
 export const STATUS_PRODUTO = {
     RASCUNHO: ['Rascunho', 'secondary'],
     PUBLICADO: ['Publicado', 'green'],

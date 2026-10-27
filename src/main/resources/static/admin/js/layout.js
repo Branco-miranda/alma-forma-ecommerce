@@ -8,6 +8,7 @@ import {el, icone, substituir, carregando, caixaErro} from './dom.js';
 
 const MENU = [
     ['inicio', 'Início', 'index.html'],
+    ['pedidos', 'Pedidos', 'pedidos.html'],
     ['produtos', 'Produtos', 'produtos.html'],
     ['filamentos', 'Filamentos', 'filamentos.html'],
     ['producao', 'Produção', 'producao.html'],

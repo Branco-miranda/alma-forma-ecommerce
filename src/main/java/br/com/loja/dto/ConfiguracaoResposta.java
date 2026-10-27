@@ -18,6 +18,10 @@ public record ConfiguracaoResposta(
         BigDecimal percentualTaxa,
         BigDecimal margemAlvo,
         BigDecimal percentualSinalPadrao,
+        BigDecimal freteValor,
+        int fretePrazoDias,
+        int preparoProntaEntregaDias,
+        int expiracaoReservaMinutos,
         Instant atualizadoEm
 ) {
 
@@ -25,6 +29,8 @@ public record ConfiguracaoResposta(
         return new ConfiguracaoResposta(c.getPotenciaMediaW(), c.getPrecoKwh(), c.getVolumeLarguraMm(),
                 c.getVolumeProfundidadeMm(), c.getVolumeAlturaMm(), c.getValorHoraMaquina(),
                 c.getValorHoraMaoDeObra(), c.getPercentualFalhas(), c.getPercentualImposto(),
-                c.getPercentualTaxa(), c.getMargemAlvo(), c.getPercentualSinalPadrao(), c.getAtualizadoEm());
+                c.getPercentualTaxa(), c.getMargemAlvo(), c.getPercentualSinalPadrao(), c.getFreteValor(),
+                c.getFretePrazoDias(), c.getPreparoProntaEntregaDias(), c.getExpiracaoReservaMinutos(),
+                c.getAtualizadoEm());
     }
 }

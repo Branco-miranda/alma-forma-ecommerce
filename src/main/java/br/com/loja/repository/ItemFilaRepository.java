@@ -11,4 +11,6 @@ public interface ItemFilaRepository extends JpaRepository<ItemFila, Long> {
     List<ItemFila> findAllByOrderByPosicaoAscIdAsc();
 
     Optional<ItemFila> findByEncomendaId(Long encomendaId);
+
+    List<ItemFila> findByPedidoId(Long pedidoId);
 }

@@ -59,6 +59,21 @@ public class Configuracao {
     @Column(name = "percentual_sinal_padrao", nullable = false, precision = 5, scale = 2)
     private BigDecimal percentualSinalPadrao;
 
+    /** Frete manual (migração V6): um valor e um prazo, em dias úteis, para todo o Brasil. */
+    @Column(name = "frete_valor", nullable = false, precision = 12, scale = 2)
+    private BigDecimal freteValor;
+
+    @Column(name = "frete_prazo_dias", nullable = false)
+    private int fretePrazoDias;
+
+    /** Dias úteis para embalar e postar um item de pronta entrega. */
+    @Column(name = "preparo_pronta_entrega_dias", nullable = false)
+    private int preparoProntaEntregaDias;
+
+    /** Minutos para pagar antes de o pedido ser cancelado e a reserva voltar ao estoque. */
+    @Column(name = "expiracao_reserva_minutos", nullable = false)
+    private int expiracaoReservaMinutos;
+
     @Column(name = "atualizado_em", nullable = false)
     private Instant atualizadoEm;
 
@@ -170,6 +185,38 @@ public class Configuracao {
 
     public void setPercentualSinalPadrao(BigDecimal percentualSinalPadrao) {
         this.percentualSinalPadrao = percentualSinalPadrao;
+    }
+
+    public BigDecimal getFreteValor() {
+        return freteValor;
+    }
+
+    public void setFreteValor(BigDecimal freteValor) {
+        this.freteValor = freteValor;
+    }
+
+    public int getFretePrazoDias() {
+        return fretePrazoDias;
+    }
+
+    public void setFretePrazoDias(int fretePrazoDias) {
+        this.fretePrazoDias = fretePrazoDias;
+    }
+
+    public int getPreparoProntaEntregaDias() {
+        return preparoProntaEntregaDias;
+    }
+
+    public void setPreparoProntaEntregaDias(int preparoProntaEntregaDias) {
+        this.preparoProntaEntregaDias = preparoProntaEntregaDias;
+    }
+
+    public int getExpiracaoReservaMinutos() {
+        return expiracaoReservaMinutos;
+    }
+
+    public void setExpiracaoReservaMinutos(int expiracaoReservaMinutos) {
+        this.expiracaoReservaMinutos = expiracaoReservaMinutos;
     }
 
     public Instant getAtualizadoEm() {

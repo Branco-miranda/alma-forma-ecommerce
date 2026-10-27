@@ -2,7 +2,7 @@
  * Página do produto: galeria, escolha da cor, preço, disponibilidade e botão Comprar (que só
  * guarda SKU e quantidade no carrinho do navegador; o preço é conferido no servidor).
  */
-import {api} from '../api.js';
+import {api, registrarFunil} from '../api.js';
 import {montarLayout} from '../layout.js';
 import {el, substituir, carregando, aviso, imagem, reais, parametro, textoDisponibilidade, definirMetadados} from '../dom.js';
 import {adicionar} from '../carrinho.js';
@@ -32,6 +32,7 @@ async function iniciar() {
     }
 
     definirMetadados(produto.nome, produto.descricao || `${produto.nome}, peça impressa em 3D.`, nomeLoja);
+    registrarFunil('PRODUTO_VISTO');
     substituir(area,
         el('nav', {class: 'trilha', 'aria-label': 'Você está em'},
             el('ol', {},
@@ -98,6 +99,7 @@ function informacoes(produto) {
             return;
         }
         adicionar(escolhida.value, qtd);
+        registrarFunil('CARRINHO_ADICIONADO');
         substituir(status, 'Adicionado ao carrinho. ', el('a', {href: '/carrinho.html', texto: 'Ver carrinho'}));
     });
 

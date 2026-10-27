@@ -5,6 +5,7 @@ import br.com.loja.dto.ItemFilaRequisicao;
 import br.com.loja.model.Encomenda;
 import br.com.loja.model.EstimativaCusto;
 import br.com.loja.model.ItemFila;
+import br.com.loja.model.Pedido;
 import br.com.loja.model.Produto;
 import br.com.loja.model.Variante;
 import br.com.loja.repository.ItemFilaRepository;
@@ -95,6 +96,29 @@ public class FilaProducaoService {
         repository.save(ItemFila.paraEncomenda(encomenda, proximaPosicao));
     }
 
+    /** Item sob encomenda de pedido pago entra no fim da fila, com origem PEDIDO. */
+    @Transactional
+    public void adicionarDoPedido(Pedido pedido, Variante variante, int quantidade) {
+        int proximaPosicao = repository.findAllByOrderByPosicaoAscIdAsc().stream()
+                .mapToInt(ItemFila::getPosicao).max().orElse(-1) + 1;
+        repository.save(ItemFila.paraPedido(pedido, variante, quantidade, proximaPosicao));
+    }
+
+    /** Tira da fila os itens do pedido (pedido pronto para envio ou cancelado) e renumera a fila. */
+    @Transactional
+    public void removerDoPedido(Long pedidoId) {
+        List<ItemFila> doPedido = repository.findByPedidoId(pedidoId);
+        if (doPedido.isEmpty()) {
+            return;
+        }
+        repository.deleteAll(doPedido);
+        repository.flush();
+        List<ItemFila> restantes = repository.findAllByOrderByPosicaoAscIdAsc();
+        for (int i = 0; i < restantes.size(); i++) {
+            restantes.get(i).setPosicao(i);
+        }
+    }
+
     /** Tira a encomenda da fila, se estiver lá (encomenda pronta ou cancelada). */
     @Transactional
     public void removerEncomenda(Long encomendaId) {
@@ -109,9 +133,10 @@ public class FilaProducaoService {
         Produto produto = variante.getProduto();
         int impressao = produto.getTempoImpressaoTotalMin() * item.getQuantidade();
         int montagem = produto.getTempoMontagemMin() * item.getQuantidade();
+        Long pedidoId = item.getPedido() == null ? null : item.getPedido().getId();
         return new FilaResposta.Item(item.getId(), item.getPosicao(), variante.getId(), variante.getSku(),
-                produto.getNome(), variante.getNome(), null, null, item.getQuantidade(), item.getOrigem(),
-                impressao, montagem, impressao + montagem);
+                produto.getNome(), variante.getNome(), null, pedidoId, pedidoId == null ? null : "Pedido #" + pedidoId,
+                item.getQuantidade(), item.getOrigem(), impressao, montagem, impressao + montagem);
     }
 
     private static FilaResposta.Item paraItemDeEncomenda(ItemFila item, Encomenda encomenda) {
@@ -121,6 +146,6 @@ public class FilaProducaoService {
                 ? encomenda.getDescricao().substring(0, 80) + "…" : encomenda.getDescricao();
         return new FilaResposta.Item(item.getId(), item.getPosicao(), null, null,
                 "Encomenda #" + encomenda.getId() + " – " + encomenda.getClienteNome(), null, encomenda.getId(),
-                descricao, item.getQuantidade(), item.getOrigem(), impressao, montagem, impressao + montagem);
+                null, descricao, item.getQuantidade(), item.getOrigem(), impressao, montagem, impressao + montagem);
     }
 }

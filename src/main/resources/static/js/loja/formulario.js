@@ -49,6 +49,42 @@ export function validar(form) {
     return !primeiro;
 }
 
+/**
+ * Validação durante o preenchimento: ao sair de um campo, ele é conferido; enquanto o cliente
+ * corrige um campo marcado com erro, a mensagem some assim que fica válido.
+ */
+export function validarAoDigitar(form) {
+    const conferir = entrada => {
+        if (!entrada.willValidate) {
+            return;
+        }
+        const erro = document.getElementById(`${entrada.id}-erro`);
+        if (entrada.checkValidity()) {
+            entrada.removeAttribute('aria-invalid');
+            if (erro) {
+                erro.textContent = '';
+            }
+        } else {
+            marcar(entrada, entrada.validationMessage);
+        }
+    };
+    form.addEventListener('focusout', evento => {
+        if (evento.target.value !== '') {
+            conferir(evento.target);
+        }
+    });
+    form.addEventListener('input', evento => {
+        if (evento.target.getAttribute('aria-invalid') === 'true') {
+            conferir(evento.target);
+        }
+    });
+}
+
+/** Marca um campo com uma mensagem própria (ex.: "CEP não encontrado"). */
+export function marcarCampo(entrada, mensagem) {
+    marcar(entrada, mensagem);
+}
+
 /** Erros por campo vindos da API. Devolve true se algum campo foi marcado. */
 export function mostrarErrosDaApi(form, campos) {
     let algum = false;

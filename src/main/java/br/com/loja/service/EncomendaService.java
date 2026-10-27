@@ -120,7 +120,7 @@ public class EncomendaService {
             throw new RegraDeNegocioException("Envie no máximo " + propriedades.maxImagens() + " imagens de referência.");
         }
 
-        if (!limitadorPorIp.permitido(ip, propriedades.limitePorIpHora())) {
+        if (!limitadorPorIp.permitido("encomenda:" + ip, propriedades.limitePorIpHora())) {
             throw new LimiteExcedidoException("Muitas encomendas enviadas a partir desta conexão. Tente de novo mais tarde.");
         }
         String email = r.email().trim().toLowerCase(Locale.ROOT);
@@ -161,7 +161,7 @@ public class EncomendaService {
 
         EncomendaNotificada notificada = paraNotificacao(encomenda);
         Transacoes.aposCommit(() -> {
-            limitadorPorIp.registrar(ip);
+            limitadorPorIp.registrar("encomenda:" + ip);
             notificador.encomendaRecebida(notificada);
         });
         return new EncomendaCriadaResposta(encomenda.getToken(), encomenda.getStatus(), MENSAGEM_RECEBIDA);

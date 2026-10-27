@@ -27,6 +27,12 @@ const CAMPOS = [
     ['Encomendas personalizadas', [
         ['percentualSinalPadrao', '% de sinal padrão', {min: 0.01, max: 100}],
     ]],
+    ['Pedidos e frete', [
+        ['freteValor', 'Frete para todo o Brasil (R$)', {min: 0}],
+        ['fretePrazoDias', 'Prazo do frete (dias úteis)', {min: 0, max: 90, step: 1}],
+        ['preparoProntaEntregaDias', 'Preparo da pronta entrega (dias úteis)', {min: 0, max: 30, step: 1}],
+        ['expiracaoReservaMinutos', 'Prazo para pagar (minutos)', {min: 5, max: 10080, step: 1}],
+    ]],
 ];
 
 let tela;
@@ -64,6 +70,8 @@ function formulario(config) {
         el('div', {class: 'alert alert-info'},
             'Preço sugerido = custo ÷ (1 − margem − imposto − taxa). Hoje o divisor é ', divisor,
             '. A soma de margem, imposto e taxa precisa ficar abaixo de 100%.'),
+        el('p', {class: 'af-subtitulo', texto: 'Prazo para pagar: depois dele, o pedido não pago é cancelado e o estoque reservado volta. '
+            + 'Enquanto o pagamento for confirmado à mão, use um prazo maior (ex.: 1440 = 24 horas).'}),
         el('button', {class: 'btn btn-primary', type: 'submit', texto: 'Salvar configurações'}));
 
     const atualizarDivisor = () => {

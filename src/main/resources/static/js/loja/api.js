@@ -85,6 +85,14 @@ export function query(parametros) {
     return texto ? '?' + texto : '';
 }
 
+/**
+ * Funil de compra: avisa o servidor que uma etapa aconteceu (produto visto, carrinho, checkout).
+ * Não manda nada que identifique o visitante. Falhas são ignoradas: nunca atrapalham a compra.
+ */
+export function registrarFunil(etapa) {
+    api.post('/api/funil', {etapa}).catch(() => {});
+}
+
 let lojaEmCache = null;
 
 /** Nome da loja (GET /api/loja), buscado uma vez por página. */

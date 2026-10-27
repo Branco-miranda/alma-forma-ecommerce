@@ -71,6 +71,7 @@ export function urlSegura(url) {
 const SVG = 'http://www.w3.org/2000/svg';
 const ICONES = {
     inicio: [['path', {d: 'M3 11l9-8 9 8'}], ['path', {d: 'M5 10v10h14V10'}], ['path', {d: 'M10 20v-6h4v6'}]],
+    pedidos: [['path', {d: 'M6 8h12l-1 12H7z'}], ['path', {d: 'M9 8V6a3 3 0 0 1 6 0v2'}]],
     produtos: [['path', {d: 'M12 3l8 4.5v9L12 21l-8-4.5v-9z'}], ['path', {d: 'M12 12l8-4.5'}],
         ['path', {d: 'M12 12v9'}], ['path', {d: 'M12 12L4 7.5'}]],
     filamentos: [['circle', {cx: 12, cy: 12, r: 9}], ['circle', {cx: 12, cy: 12, r: 3}], ['path', {d: 'M12 3v6'}]],

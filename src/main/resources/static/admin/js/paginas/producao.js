@@ -129,6 +129,7 @@ function desenharFila(fila) {
                     etiqueta(ORIGEM_FILA, item.origem),
                     item.sku ? el('span', {texto: item.sku}) : null,
                     item.encomendaId ? el('a', {href: `encomenda.html?id=${encodeURIComponent(item.encomendaId)}`, texto: 'ver encomenda'}) : null,
+                    item.pedidoId ? el('a', {href: `pedido.html?id=${encodeURIComponent(item.pedidoId)}`, texto: `ver pedido #${item.pedidoId}`}) : null,
                     el('span', {texto: `× ${item.quantidade}`}),
                     el('span', {class: 'af-tabular', texto: duracao(item.tempoTotalMin)})),
                 item.descricao ? el('div', {class: 'af-subtitulo text-truncate', texto: item.descricao}) : null),

@@ -53,6 +53,11 @@ export function remover(sku) {
     salvar(lerCarrinho().filter(i => i.sku !== sku));
 }
 
+/** Esvazia o carrinho (depois que o pedido é criado). */
+export function limparCarrinho() {
+    salvar([]);
+}
+
 export function totalDeItens() {
     return lerCarrinho().reduce((total, i) => total + i.quantidade, 0);
 }

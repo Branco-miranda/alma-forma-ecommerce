@@ -10,7 +10,10 @@ AMS: uma cor por peça; produtos coloridos são montados com peças encaixadas).
   o preço), com orçamento, aprovação pelo cliente e acompanhamento por link.
 - **Etapa 3A:** painel administrativo em HTML/CSS/JS puro (`/admin/`).
 - **Etapa 3B:** vitrine pública em HTML/CSS/JS puro (raiz do site): inicial, produtos, produto,
-  carrinho, encomenda personalizada e acompanhamento. O checkout (pagamento) vem na etapa 4.
+  carrinho, encomenda personalizada e acompanhamento.
+- **Etapa 4:** checkout como convidado, pedidos com reserva de estoque, status com histórico,
+  acompanhamento por link, tela de pedidos no painel e funil de compra. O pagamento de verdade
+  (Pix e cartão) vem na etapa 6; até lá o admin marca o pedido como pago.
 
 ## Pré-requisitos
 
@@ -133,12 +136,13 @@ A raiz do site (**http://localhost:8080**) é a vitrine; o painel fica sempre em
 
 | Tela | O que faz |
 |------|-----------|
-| **Início** | Filamentos abaixo do mínimo, itens na fila e tempo total, encomendas novas e encomendas aguardando o cliente (aprovação ou sinal). Os pedidos da loja entram aqui na etapa 4. |
+| **Início** | Pedidos aguardando pagamento, filamentos abaixo do mínimo, itens na fila e tempo total, encomendas novas e encomendas aguardando o cliente (aprovação ou sinal). |
+| **Pedidos** | Funil de compra dos últimos 30 dias e lista com filtro por status, busca (nome ou e-mail do cliente) e paginação. O detalhe mostra itens (com o que está reservado), endereço com botão *Copiar endereço*, ajuste do frete (só antes do pagamento), botões de status (só os permitidos), cliente com link do WhatsApp, rastreio e histórico. |
 | **Produtos** | Lista com busca (nome, slug ou SKU), filtro por status e paginação. O formulário tem as abas **Dados**, **Peças**, **Variantes**, **Custo**, **Imagens** e **Origem do modelo**. Em Dados e em Custo, o custo de cada variante e a **margem do preço digitado** mudam enquanto você digita. |
 | **Filamentos** | Cadastro, estoque em gramas e **estoque mínimo** (padrão 250 g). |
 | **Produção** | Registrar peças prontas (mostra o filamento gasto ou o que falta) e a fila, com ordem ajustada pelos botões ↑ ↓. |
 | **Encomendas** | Lista com filtro por status. O detalhe mostra imagens, estimativa de custo, orçamento com link para o cliente, mudanças de status (só as permitidas), histórico e notas internas. |
-| **Configurações** | Parâmetros do custo, volume da impressora, % de sinal e nome da loja (só leitura, vem de `LOJA_NOME`). |
+| **Configurações** | Parâmetros do custo, volume da impressora, % de sinal, frete fixo e prazos dos pedidos, prazo para pagar e nome da loja (só leitura, vem de `LOJA_NOME`). |
 
 **Como foi feito:**
 
@@ -214,7 +218,9 @@ no painel (os do perfil `dev` começam em rascunho).
 | `/` (inicial) | Faixa de avisos, banner com chamadas ("Ver catálogo", "Personalize sua peça") e selos de confiança, novidades e chamada para encomenda |
 | `/produtos.html` | Catálogo com **busca por nome** e paginação. Cada card mostra foto, nome, preço, disponibilidade e cores |
 | `/produto.html?slug=…` | Galeria, **escolha da cor** (cores esgotadas ficam desabilitadas), preço, disponibilidade (**"Pronta entrega"** ou **"Sob encomenda · produzido em até N dias"**), quantidade e botão **Comprar**. Tem também o aviso sobre as linhas da impressão 3D e o link "Pedir encomenda personalizada" |
-| `/carrinho.html` | Itens com preço e disponibilidade **conferidos pelo servidor**, + e −, remover e total. O fechamento do pedido vem na etapa 4 |
+| `/carrinho.html` | Itens com preço e disponibilidade **conferidos pelo servidor**, + e −, remover, total e botão **Finalizar compra** (desabilitado se algum item estiver indisponível) |
+| `/checkout.html` | Compra como convidado: nome, e-mail, WhatsApp e endereço. O **CEP preenche cidade e estado** (e rua e bairro, se vazios) pela consulta do servidor. Os campos são validados enquanto você digita. O resumo mostra frete, total e a **data estimada de entrega** (produção + frete, em dias úteis) |
+| `/pedido.html?token=…` | Acompanhamento do pedido: situação, prazo para pagar, código de rastreio, itens, valores, cidade de destino e histórico. Sem token, pede o link ou o código |
 | `/encomenda.html` | Formulário de encomenda personalizada, com até 3 imagens e campo isca. Vindo de um produto (`?produto=slug`), já leva o produto como base |
 | `/acompanhar.html?token=…` | Situação, orçamento, botões **Aprovar** e **Recusar**, e histórico. Sem token, pede o link ou o código |
 
@@ -243,9 +249,11 @@ no painel (os do perfil `dev` começam em rascunho).
   - áreas de toque de 44 px.
 - **Metadados:** cada página tem `title` e `meta description`. O nome da loja vem de
   `GET /api/loja`, e a página do produto troca título e descrição pelos do produto.
-  Carrinho e acompanhamento estão marcados como `noindex`.
-- **Token do acompanhamento:** a página de acompanhamento usa `referrer: no-referrer`, para o token
-  da URL não ser enviado a outros sites.
+  Carrinho, checkout e as páginas de acompanhamento estão marcados como `noindex`.
+- **Token do acompanhamento:** as páginas de acompanhamento (encomenda e pedido) usam
+  `referrer: no-referrer`, para o token da URL não ser enviado a outros sites.
+- **Botão de destaque:** a cor terracota vale para os botões principais de compra (**Comprar**,
+  **Finalizar compra** e **Finalizar pedido**).
 - **Segurança:** a mesma CSP do painel vale aqui (só scripts e estilos do próprio site), sem
   `innerHTML` em nenhum lugar, e os links passam por `urlSegura`.
 
@@ -279,6 +287,31 @@ cor esgotada e um sob encomenda). Faça no celular (ou com F12 → modo celular)
    Nenhuma página deve rolar para os lados no celular.
 10. **Console (F12):** sem erros de script nem de CSP.
 
+## Roteiro manual de verificação dos pedidos
+
+Publique pelo menos um produto **em estoque** com peças prontas e um **sob encomenda**.
+
+1. **Checkout:** coloque os dois no carrinho e clique em *Finalizar compra*. Digite um e-mail
+   incompleto (ex.: `maria@`) e passe para o próximo campo: o erro aparece na hora.
+2. **CEP:** digite `01001000`. O campo vira `01001-000` e cidade, estado, rua e bairro são
+   preenchidos. Sem internet, aparece o aviso para preencher à mão, e o pedido continua possível.
+3. **Prazo:** o resumo mostra frete, total e *"Entrega estimada até …"*, com a conta em dias úteis
+   (o maior prazo de produção dos itens + o prazo do frete).
+4. **Pedido:** finalize. O carrinho esvazia e abre a página do pedido com *"Aguardando pagamento"*
+   e o horário-limite da reserva. Guarde o link.
+5. **Painel → Pedidos:** o pedido aparece; o funil mostra as etapas contadas. No Início, o cartão
+   *Pedidos aguardando pagamento* mostra o pedido.
+6. **Detalhe:** o item em estoque aparece com *"1 reservada(s)"*. Ajuste o frete: total e data
+   mudam. *Marcar como pago*: o item sob encomenda entra na fila (em Produção, com *ver pedido*).
+7. **Rastreio:** informe um código. Recarregue a página do cliente: o código aparece lá.
+8. **Cancelar:** faça outro pedido de um item em estoque, veja o estoque baixar no produto e
+   cancele o pedido no painel: o estoque volta.
+9. **Expiração:** em Configurações, ponha *Prazo para pagar* em 5 minutos, faça um pedido e espere
+   ~6 minutos: ele vira *Cancelado* sozinho e a reserva volta ao estoque.
+10. **Sem estoque:** com duas abas, tente comprar a última unidade nas duas. A segunda recebe
+    *"Não temos peças prontas suficientes…"* e o resumo é atualizado.
+11. **Celular e console:** checkout e pedido sem rolagem para os lados; sem erros de CSP.
+
 ## Endpoints
 
 ### Públicos (sem login)
@@ -296,6 +329,27 @@ cor esgotada e um sob encomenda). Faça no celular (ou com F12 → modo celular)
 | GET    | `/api/encomendas/{token}`           | Acompanhamento: status, orçamento e prazo |
 | POST   | `/api/encomendas/{token}/aprovar`   | Cliente aprova o orçamento (exige CSRF) |
 | POST   | `/api/encomendas/{token}/recusar`   | Cliente recusa o orçamento (exige CSRF) |
+| GET    | `/api/cep/{cep}`                    | Rua, bairro, cidade e UF do CEP (consulta no ViaCEP feita pelo servidor); 400 se não tiver 8 números, 404 se não existir, 503 se o serviço estiver fora |
+| POST   | `/api/checkout/resumo`              | `{"itens": [...]}` → itens conferidos, frete, total, prazo de produção e data estimada (exige CSRF) |
+| POST   | `/api/pedidos`                      | Cria o pedido e reserva o estoque (exige CSRF); 201 com `token`, total, prazo para pagar e data estimada. 409 sem estoque, 429 acima do limite |
+| GET    | `/api/pedidos/{token}`              | Acompanhamento: status, itens, valores, data estimada, rastreio, cidade/UF e histórico |
+| POST   | `/api/funil`                        | `{"etapa": "PRODUTO_VISTO" \| "CARRINHO_ADICIONADO" \| "CHECKOUT_INICIADO"}` → 204 (exige CSRF) |
+
+Corpo de `POST /api/pedidos`:
+
+```json
+{
+  "itens": [{"sku": "VASO-CAN-TC", "quantidade": 1}],
+  "cliente": {"nome": "Maria Silva", "email": "maria@exemplo.com", "whatsapp": "(11) 91234-5678"},
+  "endereco": {"cep": "01001000", "logradouro": "Praça da Sé", "numero": "100", "complemento": "",
+               "bairro": "Sé", "cidade": "São Paulo", "uf": "SP"},
+  "website": ""
+}
+```
+
+Só SKU e quantidade vão no pedido: **preço, disponibilidade, frete e prazos são sempre calculados
+no servidor**, e qualquer `precoUnitario` enviado é ignorado. O acompanhamento público do pedido
+não mostra e-mail, WhatsApp, rua, número, SKU nem o que está reservado.
 
 **A API pública nunca mostra** custo, margem, observações de preparo, origem/licença do modelo,
 peças, filamentos ou componentes. Do estoque:
@@ -381,6 +435,17 @@ Corpo de criação/edição (só `nome` e `precoVenda` são obrigatórios):
 | POST   | `/api/admin/encomendas/{id}/status`               | `{"status": "...", "observacao": "..."}` |
 | POST   | `/api/admin/encomendas/{id}/notas`                | `{"texto": "..."}` nota interna |
 | GET    | `/api/admin/encomendas/{id}/imagens/{imagemId}`   | Imagem de referência (só com login) |
+
+**Pedidos e funil (admin)**
+
+| Método | Rota                                              | Descrição |
+|--------|---------------------------------------------------|-----------|
+| GET    | `/api/admin/pedidos?status=&busca=&pagina=0&tamanho=20` | Lista, mais recentes primeiro; `status` filtra, `busca` procura no nome e no e-mail do cliente |
+| GET    | `/api/admin/pedidos/{id}`                         | Tudo: cliente, endereço, itens (SKU e reserva), valores, rastreio, histórico e próximos status permitidos |
+| POST   | `/api/admin/pedidos/{id}/status`                  | `{"status": "...", "observacao": "..."}`; cancelar é `{"status": "CANCELADO"}` |
+| PUT    | `/api/admin/pedidos/{id}/rastreio`                | `{"codigo": "BR123456789BR"}` (não vale para pedido cancelado) |
+| PUT    | `/api/admin/pedidos/{id}/frete`                   | `{"valor": 18.50, "prazoDias": 5}`: só enquanto aguarda pagamento; recalcula total e data |
+| GET    | `/api/admin/funil?dias=30`                        | Contagem de cada etapa do funil no período e % em relação a "produto visto" |
 
 ## Encomendas personalizadas
 
@@ -623,6 +688,44 @@ src/main/resources/
 - **Saiu o redirecionamento provisório** da raiz para o painel: a raiz agora é a vitrine.
 - **CSS próprio, sem framework** (o Tabler fica só no painel), para a vitrine ficar leve.
 
+### Etapa 4 (checkout e pedidos)
+
+- **Status do pedido:** `AGUARDANDO_PAGAMENTO → PAGO → EM_PRODUCAO → PRONTO_PARA_ENVIO → ENVIADO →
+  ENTREGUE`. De `PAGO` dá para ir direto a `PRONTO_PARA_ENVIO` (pedido só com pronta entrega).
+  `CANCELADO` vale de qualquer status antes de `ENVIADO`. Toda mudança fica no histórico, com
+  autor (`cliente`, `sistema` ou o e-mail do admin) e observação opcional.
+- **Frete fixo nas Configurações** (padrão R$ 25,00 e 7 dias úteis), como você escolheu, até o
+  Melhor Envio entrar. O admin pode ajustar valor e prazo de um pedido enquanto ele aguarda
+  pagamento; total e data são recalculados.
+- **Data estimada em dias úteis** (segunda a sexta), contados a partir da criação do pedido: o
+  maior prazo entre os itens (sob encomenda usa o prazo do produto; pronta entrega usa o *preparo
+  da pronta entrega*, padrão 1 dia) + o prazo do frete. **Feriados não são descontados.**
+- **Reserva de estoque na mesma transação do pedido**, com um `UPDATE … WHERE estoque >= quantidade`
+  atômico: em duas compras simultâneas da última peça, só uma consegue (há teste para isso). Se
+  algum item falhar, nada é gravado.
+- **Pedido não pago é cancelado sozinho** depois do *prazo para pagar* (padrão 30 minutos,
+  configurável de 5 minutos a 7 dias), e a reserva volta ao estoque. Uma tarefa agendada confere
+  a cada minuto; cada pedido é cancelado na sua própria transação, com a linha travada, para não
+  brigar com o admin marcando o mesmo pedido como pago. Enquanto o pagamento for confirmado à mão,
+  **sugiro usar um prazo maior, como 1440 minutos (24 horas)**.
+- **Mudanças de status travam a linha do pedido** (`SELECT … FOR UPDATE`), então dois cliques ao
+  mesmo tempo não aplicam a mesma mudança duas vezes.
+- **Sob encomenda não reserva nada:** ao virar `PAGO`, cada item entra no fim da fila com origem
+  `PEDIDO`. Cancelar tira esses itens da fila; `PRONTO_PARA_ENVIO` também.
+- **O pedido guarda uma cópia** do nome do produto, da cor, do SKU, do preço e do prazo de cada
+  item. Mudar ou excluir o produto depois não altera pedidos antigos.
+- **CEP pelo back-end (ViaCEP)**, com 3 s de limite. Cidade e UF oficiais substituem as digitadas.
+  CEP inexistente é recusado; se o serviço estiver fora, o pedido aceita o que foi digitado, para
+  a loja não parar de vender.
+- **Proteção contra abuso** (você pediu): no máximo 5 pedidos por IP por hora e 3 por e-mail por
+  dia (configuráveis em `application.properties`), além do campo isca invisível, que finge sucesso
+  para robôs.
+- **Funil sem dados pessoais:** só uma contagem por dia e etapa (produto visto, adicionou ao
+  carrinho, iniciou o checkout, pedido criado, pedido pago). Sem IP, cookie ou identificador. As
+  duas últimas etapas só o servidor conta; o checkout é contado uma vez por sessão do navegador.
+- **Textos provisórios:** a mensagem *"Vamos enviar os dados para pagamento…"* vale até o
+  pagamento real (etapa 6).
+
 ### Dependências e por que cada uma existe
 
 | Dependência                     | Motivo                                                       |
@@ -647,14 +750,17 @@ As etapas 3 e 2B não adicionaram nenhuma dependência Java. O painel (3A) usa o
 - **Trocar o armazenamento de imagens por um externo antes de ir para produção.**
 - Limitar tentativas de login (proteção contra força bruta) antes de ir para produção.
 - Endpoint para o admin trocar a própria senha.
-- Ajuste manual do estoque de peças prontas de uma variante (hoje só a produção soma; a baixa
-  virá com os pedidos).
+- Ajuste manual do estoque de peças prontas de uma variante (hoje a produção soma e os pedidos
+  reservam/devolvem; não há ajuste avulso).
 - Histórico de produções (hoje o registro só altera estoques, sem guardar quem/quando).
 - Licenças livres: muitas (ex.: Creative Commons **NC**) **proíbem uso comercial**, e outras
   (ex.: **BY**) exigem crédito visível ao autor. Hoje origem e crédito são só internos; confira
   a licença antes de vender e decida se o crédito deve aparecer na vitrine.
-- Frete (Melhor Envio) e pagamento (Pix e cartão via gateway) virão em etapas futuras; o sinal das
-  encomendas hoje é marcado como pago manualmente pelo admin.
+- Frete (Melhor Envio) e pagamento (Pix e cartão via gateway, etapa 6) virão em etapas futuras;
+  hoje o sinal das encomendas e o pagamento dos pedidos são marcados à mão pelo admin.
+- Feriados no cálculo da data estimada de entrega.
+- Avisar o cliente por e-mail ou WhatsApp quando o pedido muda de status (hoje ele acompanha pelo
+  link).
 - **Atrás de um proxy reverso** (Nginx, Cloudflare, plataforma de hospedagem), o IP que chega à
   aplicação é o do proxy, e o limite por IP valeria para todos os clientes juntos. Ao publicar,
   configure `server.forward-headers-strategy=native` (ou `framework`) **somente se** o proxy for
