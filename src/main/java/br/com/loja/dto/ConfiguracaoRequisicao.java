@@ -102,7 +102,12 @@ public record ConfiguracaoRequisicao(
         @NotNull(message = "Informe o prazo para pagamento em minutos.")
         @Min(value = 5, message = "O prazo para pagamento deve ser de pelo menos 5 minutos.")
         @Max(value = 10080, message = "O prazo para pagamento deve ser de no máximo 7 dias (10080 minutos).")
-        Integer expiracaoReservaMinutos
+        Integer expiracaoReservaMinutos,
+
+        @NotNull(message = "Informe o máximo de parcelas no cartão.")
+        @Min(value = 1, message = "O mínimo é 1 (à vista).")
+        @Max(value = 12, message = "O máximo é 12 parcelas.")
+        Integer parcelasMaximas
 ) {
 
     public record FreteReservaItem(

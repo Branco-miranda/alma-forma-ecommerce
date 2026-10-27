@@ -4,6 +4,8 @@ import br.com.loja.cep.CepIndisponivelException;
 import br.com.loja.dto.ErroFilamentoInsuficienteResposta;
 import br.com.loja.dto.ErroResposta;
 import br.com.loja.dto.ErroValidacaoResposta;
+import br.com.loja.pagamento.NotificacaoInvalidaException;
+import br.com.loja.pagamento.PagamentoIndisponivelException;
 import br.com.loja.service.excecao.CampoInvalidoException;
 import br.com.loja.service.excecao.ConflitoException;
 import br.com.loja.service.excecao.FilamentoInsuficienteException;
@@ -64,6 +66,21 @@ public class TratadorDeErros {
     @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
     public ErroResposta cepIndisponivel(CepIndisponivelException e) {
         return new ErroResposta("Não foi possível consultar o CEP agora. Preencha cidade e estado à mão.");
+    }
+
+    /** Gateway fora do ar: o pedido continua reservado e o cliente tenta pagar de novo. */
+    @ExceptionHandler(PagamentoIndisponivelException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public ErroResposta pagamentoIndisponivel(PagamentoIndisponivelException e) {
+        return new ErroResposta("Não conseguimos abrir o pagamento agora. Tente de novo em instantes "
+                + "ou fale conosco pelo WhatsApp.");
+    }
+
+    /** Webhook sem assinatura válida. */
+    @ExceptionHandler(NotificacaoInvalidaException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public ErroResposta notificacaoInvalida(NotificacaoInvalidaException e) {
+        return new ErroResposta("Assinatura inválida.");
     }
 
     @ExceptionHandler(LimiteExcedidoException.class)

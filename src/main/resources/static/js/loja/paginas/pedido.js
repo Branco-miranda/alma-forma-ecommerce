@@ -1,11 +1,13 @@
 /**
  * Acompanhamento do pedido pelo token (GET /api/pedidos/{token}): situação, itens, valores,
- * entrega estimada, rastreio e histórico. A página tem "referrer: no-referrer".
+ * entrega estimada, rastreio, pagamento (Pix ou cartão no Mercado Pago) e histórico. A página tem
+ * "referrer: no-referrer".
  */
 import {api} from '../api.js';
 import {montarLayout} from '../layout.js';
 import {el, substituir, carregando, aviso, reais, data, dataHora, parametro, definirMetadados} from '../dom.js';
 import {STATUS_PEDIDO} from '../componentes.js';
+import {secaoPagamento, pagamentoDaVolta, conferirNaVolta} from '../pagamento.js';
 
 let area;
 
@@ -50,15 +52,19 @@ function pedirToken(mensagem = null) {
 
 async function carregar(token, novo) {
     substituir(area, el('h1', {texto: 'Meu pedido'}), carregando());
+    const caminho = `/api/pedidos/${encodeURIComponent(token)}/pagamento`;
     try {
-        desenhar(await api.get(`/api/pedidos/${encodeURIComponent(token)}`), novo);
+        // Voltando do Mercado Pago: confere o pagamento antes de mostrar (o status vem da API dele).
+        const volta = pagamentoDaVolta();
+        const conferido = volta.voltou ? await conferirNaVolta(caminho, volta.pagamentoId) : null;
+        desenhar(conferido || await api.get(`/api/pedidos/${encodeURIComponent(token)}`), novo, caminho);
     } catch (erro) {
         pedirToken(aviso(erro.status === 404 ? 'Não encontramos um pedido com esse link. Confira se copiou o link inteiro.'
             : erro.message, 'erro'));
     }
 }
 
-function desenhar(p, novo) {
+function desenhar(p, novo, caminho) {
     const [titulo, explicacao] = STATUS_PEDIDO[p.status] || [p.status, ''];
     const titulo1 = el('h1', {tabindex: '-1', texto: novo ? 'Pedido recebido!' : 'Meu pedido'});
     substituir(area,
@@ -76,6 +82,12 @@ function desenhar(p, novo) {
                 : null,
             p.codigoRastreio ? el('p', {}, el('strong', {texto: 'Código de rastreio: '}), p.codigoRastreio,
                 el('br'), el('span', {class: 'suave', texto: 'Use este código no site da transportadora.'})) : null),
+        p.podePagar ? secaoPagamento({caminho, titulo: 'Pagamento', valor: p.total, pagamento: p.pagamento,
+            aoConferir: atualizado => desenhar(atualizado, false, caminho)}) : null,
+        !p.podePagar && p.status === 'AGUARDANDO_PAGAMENTO' && p.pagamento
+            ? aviso(p.pagamento.status === 'EM_ANALISE'
+                ? 'Seu pagamento está em análise no Mercado Pago. Assim que for aprovado, atualizamos aqui.'
+                : 'Estamos conferindo seu pagamento. Atualize a página em instantes.') : null,
         el('section', {class: 'cartao', 'aria-labelledby': 'titulo-itens'},
             el('h2', {id: 'titulo-itens', texto: 'Itens'}),
             el('ul', {class: 'etapas'}, p.itens.map(i => el('li', {},

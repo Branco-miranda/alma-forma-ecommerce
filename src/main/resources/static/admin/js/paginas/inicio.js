@@ -5,7 +5,7 @@
 import {api, query} from '../api.js';
 import {montarLayout} from '../layout.js';
 import {el, substituir, carregando, caixaErro, vazio, duracao, gramas, dataHora, reais} from '../dom.js';
-import {STATUS_ENCOMENDA, ORIGEM_FILA, etiqueta} from '../rotulos.js';
+import {STATUS_ENCOMENDA, STATUS_COBRANCA, ORIGEM_FILA, etiqueta} from '../rotulos.js';
 
 const AGUARDANDO = ['ORCADA', 'APROVADA_PELO_CLIENTE', 'AGUARDANDO_SINAL'];
 
@@ -18,6 +18,7 @@ async function iniciar() {
     substituir(tela.conteudo, numeros, listas);
 
     const cartoes = {
+        pagamentos: novoCartao('Pagamentos que pedem atenção', 'pedidos.html', 'Ver pedidos'),
         pedidos: novoCartao('Pedidos aguardando pagamento', 'pedidos.html?status=AGUARDANDO_PAGAMENTO', 'Ver pedidos'),
         filamentos: novoCartao('Filamentos abaixo do mínimo', 'filamentos.html', 'Ver filamentos'),
         fila: novoCartao('Fila de produção', 'producao.html', 'Abrir produção'),
@@ -25,6 +26,7 @@ async function iniciar() {
         aguardando: novoCartao('Encomendas aguardando o cliente', 'encomendas.html', 'Ver encomendas'),
     };
     const resumos = {
+        pagamentos: novoResumo('Pagamentos com alerta'),
         pedidos: novoResumo('Pedidos aguardando pagamento'),
         filamentos: novoResumo('Filamentos abaixo do mínimo'),
         fila: novoResumo('Itens na fila'),
@@ -34,9 +36,23 @@ async function iniciar() {
     Object.values(resumos).forEach(r => numeros.append(r.coluna));
     Object.values(cartoes).forEach(c => listas.append(c.coluna));
 
+    // Pago com pedido cancelado, em duplicidade, valor divergente ou contestação: some ao registrar o reembolso.
+    carregar(cartoes.pagamentos, resumos.pagamentos, () => api.get('/api/admin/cobrancas/alertas'), alertas => {
+        resumos.pagamentos.definir(alertas.length, alertas.length ? 'reembolso ou conferência' : 'tudo em ordem');
+        return alertas.length === 0 ? vazio('Nenhum pagamento pedindo atenção.')
+            : lista(alertas.slice(0, 6).map(a => el('a', {class: 'list-group-item list-group-item-action',
+                    href: a.pedidoId ? `pedido.html?id=${encodeURIComponent(a.pedidoId)}` : `encomenda.html?id=${encodeURIComponent(a.encomendaId)}`},
+                el('div', {class: 'd-flex justify-content-between gap-2'},
+                    el('div', {},
+                        el('strong', {texto: a.pedidoId ? `Pedido #${a.pedidoId}` : `Encomenda #${a.encomendaId}`}),
+                        el('div', {class: 'af-subtitulo', texto: a.alerta})),
+                    el('div', {class: 'text-end'}, etiqueta(STATUS_COBRANCA, a.status),
+                        el('div', {class: 'af-tabular', texto: reais(a.valor)}))))));
+    });
+
     carregar(cartoes.pedidos, resumos.pedidos,
         () => api.get('/api/admin/pedidos' + query({status: 'AGUARDANDO_PAGAMENTO', tamanho: 6})), pagina => {
-            resumos.pedidos.definir(pagina.totalElementos, 'confirme o pagamento');
+            resumos.pedidos.definir(pagina.totalElementos, 'o cliente ainda não pagou');
             return pagina.conteudo.length === 0 ? vazio('Nenhum pedido aguardando pagamento.')
                 : lista(pagina.conteudo.map(p => el('a', {class: 'list-group-item list-group-item-action',
                         href: `pedido.html?id=${encodeURIComponent(p.id)}`},

@@ -180,7 +180,7 @@ class ComposicaoProdutoTest extends TesteDeIntegracao {
                  "volumeAlturaMm": %s, "valorHoraMaquina": %s, "valorHoraMaoDeObra": %s, "percentualFalhas": %s,
                  "percentualImposto": %s, "percentualTaxa": %s, "margemAlvo": %s, "percentualSinalPadrao": 50,
                  "freteGratisAtivo": false, "freteGratisAcima": 200.00, "preparoProntaEntregaDias": 1,
-                 "expiracaoReservaMinutos": 30, "freteReserva": [
+                 "expiracaoReservaMinutos": 30, "parcelasMaximas": 1, "freteReserva": [
                    {"regiao": "SUDESTE", "valor": 25.00, "prazoDias": 7}, {"regiao": "SUL", "valor": 25.00, "prazoDias": 7},
                    {"regiao": "CENTRO_OESTE", "valor": 25.00, "prazoDias": 7},
                    {"regiao": "NORDESTE", "valor": 25.00, "prazoDias": 7}, {"regiao": "NORTE", "valor": 25.00, "prazoDias": 7}]}

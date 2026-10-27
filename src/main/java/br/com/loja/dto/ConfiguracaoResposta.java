@@ -27,6 +27,7 @@ public record ConfiguracaoResposta(
         List<FreteReservaResposta> freteReserva,
         int preparoProntaEntregaDias,
         int expiracaoReservaMinutos,
+        int parcelasMaximas,
         Instant atualizadoEm
 ) {
 
@@ -44,6 +45,6 @@ public record ConfiguracaoResposta(
                 c.getValorHoraMaoDeObra(), c.getPercentualFalhas(), c.getPercentualImposto(),
                 c.getPercentualTaxa(), c.getMargemAlvo(), c.getPercentualSinalPadrao(), c.isFreteGratisAtivo(),
                 c.getFreteGratisAcima(), linhas, c.getPreparoProntaEntregaDias(), c.getExpiracaoReservaMinutos(),
-                c.getAtualizadoEm());
+                c.getParcelasMaximas(), c.getAtualizadoEm());
     }
 }

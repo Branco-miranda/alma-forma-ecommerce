@@ -10,12 +10,13 @@ import {
 } from '../dom.js';
 import {campo, entrada, entradaDecimal, entradaInteira, areaTexto, selecao, aoEnviar, texto, numeroDe, botaoAcao} from '../formulario.js';
 import {STATUS_ENCOMENDA, ACAO_STATUS_ENCOMENDA, etiqueta} from '../rotulos.js';
+import {cartaoCobrancas} from '../cobrancas.js';
 
 /** Transições que pedem confirmação. */
 const CONFIRMAR = {
     CANCELADA: 'Cancelar esta encomenda? Isso não pode ser desfeito.',
     RECUSADA: 'Recusar esta encomenda? Isso não pode ser desfeito.',
-    SINAL_PAGO: 'Confirmar que o sinal foi pago? A encomenda entra na fila de produção.',
+    SINAL_PAGO: 'Confirmar que o sinal foi pago fora do Mercado Pago? A encomenda entra na fila de produção.',
 };
 
 let tela;
@@ -59,7 +60,11 @@ function desenhar() {
             el('div', {class: 'd-flex flex-column gap-3'},
                 cartaoPedido(),
                 cartaoEstimativa(),
-                cartaoOrcamento())),
+                cartaoOrcamento(),
+                cartaoCobrancas(e.cobrancas, async mensagem => {
+                    await carregar();
+                    avisar(mensagem);
+                }))),
         el('div', {class: 'col-lg-4'},
             el('div', {class: 'd-flex flex-column gap-3'},
                 cartaoStatus(),

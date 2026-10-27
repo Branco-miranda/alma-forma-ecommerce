@@ -1,13 +1,18 @@
 /**
  * Acompanhamento da encomenda pelo token (GET /api/encomendas/{token}), com aprovar ou recusar o
- * orçamento. A página tem "referrer: no-referrer", para o token não vazar para outros sites.
+ * orçamento e pagar o sinal (Pix ou cartão no Mercado Pago). A página tem "referrer: no-referrer", para o token não vazar para outros sites.
  */
 import {api} from '../api.js';
 import {montarLayout} from '../layout.js';
 import {el, substituir, carregando, aviso, reais, data, dataHora, parametro, definirMetadados} from '../dom.js';
 import {STATUS_ENCOMENDA} from '../componentes.js';
+import {secaoPagamento, pagamentoDaVolta, conferirNaVolta} from '../pagamento.js';
 
 let area;
+
+function caminhoPagamento(token) {
+    return `/api/encomendas/${encodeURIComponent(token)}/pagamento`;
+}
 
 async function iniciar() {
     const nomeLoja = await montarLayout('acompanhar');
@@ -52,7 +57,10 @@ function pedirToken(mensagem = null) {
 async function carregar(token) {
     substituir(area, el('h1', {texto: 'Acompanhar encomenda'}), carregando());
     try {
-        desenhar(token, await api.get(`/api/encomendas/${encodeURIComponent(token)}`));
+        // Voltando do Mercado Pago: confere o pagamento do sinal antes de mostrar (o status vem da API dele).
+        const volta = pagamentoDaVolta();
+        const conferida = volta.voltou ? await conferirNaVolta(caminhoPagamento(token), volta.pagamentoId) : null;
+        desenhar(token, conferida || await api.get(`/api/encomendas/${encodeURIComponent(token)}`));
     } catch (erro) {
         pedirToken(aviso(erro.status === 404 ? 'Não encontramos uma encomenda com esse link. Confira se copiou o link inteiro.'
             : erro.message, 'erro'));
@@ -82,6 +90,8 @@ function desenhar(token, e) {
             el('p', {class: 'suave', texto: 'Situação atual'}),
             el('h2', {id: 'titulo-status', texto: titulo}),
             el('p', {texto: explicacao})),
+        e.podePagarSinal && o ? secaoPagamento({caminho: caminhoPagamento(token), titulo: 'Pagar o sinal',
+            valor: o.valorSinal, pagamento: e.pagamento, aoConferir: atualizada => desenhar(token, atualizada)}) : null,
         o ? el('section', {class: 'cartao', 'aria-labelledby': 'titulo-orcamento'},
             el('h2', {id: 'titulo-orcamento', texto: 'Orçamento'}),
             el('dl', {class: 'dados'},

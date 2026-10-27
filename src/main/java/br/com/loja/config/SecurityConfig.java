@@ -54,6 +54,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/cep/*", "/api/pedidos/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/checkout/resumo", "/api/frete/cotar", "/api/pedidos",
                                 "/api/funil").permitAll()
+                        // Pagamento pelo token do link: abrir a página do gateway e conferir ao voltar.
+                        .requestMatchers(HttpMethod.POST, "/api/pedidos/*/pagamento", "/api/pedidos/*/pagamento/conferir",
+                                "/api/encomendas/*/pagamento", "/api/encomendas/*/pagamento/conferir").permitAll()
+                        // Webhook do gateway: sem login; a autenticidade vem da assinatura (ver MercadoPagoGateway).
+                        .requestMatchers(HttpMethod.POST, "/api/pagamentos/webhook").permitAll()
                         .requestMatchers("/api/admin/**").hasRole(AdministradorUserDetailsService.PAPEL_ADMIN)
                         // Negar por padrão: qualquer rota de API nova fica bloqueada até ser liberada aqui.
                         .requestMatchers("/api/**").denyAll()
@@ -61,6 +66,9 @@ public class SecurityConfig {
                         // imagens dos produtos em /imagens/** (nomes aleatórios, impossíveis de adivinhar).
                         .anyRequest().permitAll())
                 // O mesmo repositório usado aqui é usado pelo AuthController para gravar o login na sessão.
+                // O gateway não tem como mandar o token CSRF; a notificação é conferida pela assinatura e,
+                // mesmo assim, só serve para dizer qual pagamento consultar na API do gateway.
+                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/pagamentos/webhook"))
                 .securityContext(ctx -> ctx.securityContextRepository(securityContextRepository))
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 // Content-Security-Policy: o navegador só executa scripts e carrega estilos do próprio

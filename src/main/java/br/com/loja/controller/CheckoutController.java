@@ -10,6 +10,7 @@ import br.com.loja.dto.ResumoCheckoutRequisicao;
 import br.com.loja.dto.ResumoCheckoutResposta;
 import br.com.loja.service.CheckoutService;
 import br.com.loja.service.FreteService;
+import br.com.loja.service.PagamentoService;
 import br.com.loja.service.PedidoService;
 import br.com.loja.service.excecao.CampoInvalidoException;
 import br.com.loja.service.excecao.RecursoNaoEncontradoException;
@@ -34,13 +35,15 @@ public class CheckoutController {
     private final PedidoService pedidoService;
     private final ConsultaCep consultaCep;
     private final FreteService freteService;
+    private final PagamentoService pagamentoService;
 
     public CheckoutController(CheckoutService checkoutService, PedidoService pedidoService, ConsultaCep consultaCep,
-                              FreteService freteService) {
+                              FreteService freteService, PagamentoService pagamentoService) {
         this.checkoutService = checkoutService;
         this.pedidoService = pedidoService;
         this.consultaCep = consultaCep;
         this.freteService = freteService;
+        this.pagamentoService = pagamentoService;
     }
 
     /** Cidade, estado e (quando houver) rua e bairro do CEP. 404 se não existe; 503 se o serviço não respondeu. */
@@ -68,7 +71,9 @@ public class CheckoutController {
     @PostMapping("/api/pedidos")
     @ResponseStatus(HttpStatus.CREATED)
     public PedidoCriadoResposta criar(@Valid @RequestBody PedidoRequisicao requisicao, HttpServletRequest request) {
-        return checkoutService.criar(requisicao, request.getRemoteAddr());
+        // Primeiro o pedido (com a reserva) é gravado; só depois, fora da transação, a página de pagamento é aberta.
+        PedidoCriadoResposta criado = checkoutService.criar(requisicao, request.getRemoteAddr());
+        return pagamentoService.pagarAposCriar(criado, requisicao.metodoPagamento());
     }
 
     @GetMapping("/api/pedidos/{token}")

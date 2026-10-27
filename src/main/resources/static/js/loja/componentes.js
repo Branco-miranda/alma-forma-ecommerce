@@ -19,7 +19,7 @@ export function cardProduto(p) {
 
 /** O que cada status do pedido significa para o cliente. */
 export const STATUS_PEDIDO = {
-    AGUARDANDO_PAGAMENTO: ['Aguardando pagamento', 'Vamos enviar os dados para pagamento. Assim que for confirmado, seu pedido segue.'],
+    AGUARDANDO_PAGAMENTO: ['Aguardando pagamento', 'Pague com Pix ou cartão. Assim que o pagamento for aprovado, seu pedido segue.'],
     PAGO: ['Pagamento confirmado', 'Recebemos seu pagamento. Obrigado!'],
     EM_PRODUCAO: ['Em produção', 'Suas peças estão sendo impressas e montadas.'],
     PRONTO_PARA_ENVIO: ['Pronto para envio', 'Seu pedido está embalado e vai ser postado.'],
@@ -33,8 +33,8 @@ export const STATUS_ENCOMENDA = {
     SOLICITADA: ['Recebida', 'Recebemos seu pedido e vamos analisar em breve.'],
     EM_ANALISE: ['Em análise', 'Estamos estudando sua ideia para preparar o orçamento.'],
     ORCADA: ['Orçamento pronto', 'Confira o valor e o prazo abaixo e responda.'],
-    APROVADA_PELO_CLIENTE: ['Orçamento aprovado', 'Obrigado! Vamos enviar as instruções para o pagamento do sinal.'],
-    AGUARDANDO_SINAL: ['Aguardando o sinal', 'Assim que o sinal for confirmado, sua peça entra na fila de produção.'],
+    APROVADA_PELO_CLIENTE: ['Orçamento aprovado', 'Obrigado! Agora é só pagar o sinal.'],
+    AGUARDANDO_SINAL: ['Aguardando o sinal', 'Pague o sinal com Pix ou cartão. Assim que for aprovado, sua peça entra na fila de produção.'],
     SINAL_PAGO: ['Sinal confirmado', 'Recebemos o sinal.'],
     NA_FILA: ['Na fila de produção', 'Sua peça está na fila da impressora.'],
     EM_PRODUCAO: ['Em produção', 'Sua peça está sendo impressa e montada.'],

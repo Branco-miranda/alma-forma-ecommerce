@@ -320,7 +320,7 @@ class FreteTest extends TesteDeIntegracao {
                          "cliente": {"nome": "Ana Cliente", "email": "%s", "whatsapp": "(11) 91234-5678"},
                          "endereco": {"cep": "%s", "logradouro": "Rua das Flores", "numero": "100",
                                       "bairro": "Centro", "cidade": "São Paulo", "uf": "SP"},
-                         "freteOpcao": "%s"}
+                         "freteOpcao": "%s", "metodoPagamento": "PIX"}
                         """.formatted(itensJson, email, cep, freteOpcao)));
     }
 

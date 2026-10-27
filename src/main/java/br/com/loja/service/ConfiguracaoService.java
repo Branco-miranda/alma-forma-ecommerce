@@ -77,6 +77,7 @@ public class ConfiguracaoService {
         }
         c.setPreparoProntaEntregaDias(r.preparoProntaEntregaDias());
         c.setExpiracaoReservaMinutos(r.expiracaoReservaMinutos());
+        c.setParcelasMaximas(r.parcelasMaximas());
         repository.flush(); // grava agora para a resposta trazer o atualizado_em novo
         return ConfiguracaoResposta.de(c, reservaRepository.findAll());
     }

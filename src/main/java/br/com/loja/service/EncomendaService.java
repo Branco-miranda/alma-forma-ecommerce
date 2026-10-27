@@ -84,12 +84,14 @@ public class EncomendaService {
     private final EncomendasProperties propriedades;
     private final EncomendaMapeador mapeador;
     private final Notificador notificador;
+    private final CobrancaService cobrancaService;
 
     public EncomendaService(EncomendaRepository repository, ProdutoRepository produtoRepository,
                             FilamentoService filamentoService, FilaProducaoService filaService,
                             ConfiguracaoService configuracaoService, ArmazenamentoImagens armazenamento,
                             ValidadorDeImagem validadorDeImagem, LimitadorPorIp limitadorPorIp,
-                            EncomendasProperties propriedades, EncomendaMapeador mapeador, Notificador notificador) {
+                            EncomendasProperties propriedades, EncomendaMapeador mapeador, Notificador notificador,
+                            CobrancaService cobrancaService) {
         this.repository = repository;
         this.produtoRepository = produtoRepository;
         this.filamentoService = filamentoService;
@@ -101,6 +103,7 @@ public class EncomendaService {
         this.propriedades = propriedades;
         this.mapeador = mapeador;
         this.notificador = notificador;
+        this.cobrancaService = cobrancaService;
     }
 
     // ===================== Público =====================
@@ -174,7 +177,8 @@ public class EncomendaService {
 
     @Transactional
     public EncomendaPublicaResposta aprovar(String token) {
-        Encomenda encomenda = buscarPorToken(token);
+        Encomenda encomenda = repository.buscarPorTokenComTrava(token)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Encomenda não encontrada."));
         if (encomenda.getStatus() != StatusEncomenda.ORCADA) {
             throw new TransicaoInvalidaException("Não há orçamento aguardando sua resposta.");
         }
@@ -250,7 +254,9 @@ public class EncomendaService {
 
     @Transactional
     public EncomendaAdminResposta mudarStatus(Long id, StatusEncomenda novo, String observacao, String autor) {
-        Encomenda encomenda = buscarEntidade(id);
+        // Travada: o sinal pode ser confirmado pelo gateway ao mesmo tempo.
+        Encomenda encomenda = repository.buscarComTrava(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Encomenda " + id + " não encontrada."));
         if (novo == StatusEncomenda.ORCADA) {
             throw new TransicaoInvalidaException("Para orçar, use PUT /api/admin/encomendas/{id}/orcamento.");
         }
@@ -283,13 +289,21 @@ public class EncomendaService {
     public record ArquivoImagem(byte[] conteudo, String tipoConteudo) {
     }
 
+    /** Sinal aprovado no gateway (já conferido pelo PagamentoService, com a encomenda travada). */
+    void confirmarSinal(Encomenda encomenda, String observacao) {
+        transicionar(encomenda, StatusEncomenda.SINAL_PAGO, HistoricoEncomenda.AUTOR_SISTEMA, observacao);
+    }
+
     // ===================== Transições =====================
 
     /**
      * Valida e aplica a mudança de status, com os efeitos:
      * <ul>
-     *   <li>SINAL_PAGO: cria o item na fila de produção (origem ENCOMENDA) e passa sozinho para NA_FILA;</li>
-     *   <li>PRONTA ou CANCELADA: tira a encomenda da fila (se estiver lá);</li>
+     *   <li>APROVADA_PELO_CLIENTE: passa sozinha para AGUARDANDO_SINAL (o cliente já pode pagar o sinal pelo link);</li>
+     *   <li>SINAL_PAGO: cria o item na fila de produção (origem ENCOMENDA), passa sozinho para NA_FILA e
+     *       cancela as outras páginas de pagamento do sinal em aberto;</li>
+     *   <li>PRONTA ou CANCELADA: tira a encomenda da fila (se estiver lá); CANCELADA também cancela as páginas
+     *       de pagamento em aberto;</li>
      *   <li>todas: avisam o cliente depois do commit.</li>
      * </ul>
      */
@@ -300,12 +314,19 @@ public class EncomendaService {
         }
 
         switch (novo) {
+            case APROVADA_PELO_CLIENTE -> encomenda.mudarStatus(StatusEncomenda.AGUARDANDO_SINAL,
+                    HistoricoEncomenda.AUTOR_SISTEMA, "Aguardando o pagamento do sinal.");
             case SINAL_PAGO -> {
                 filaService.adicionarEncomenda(encomenda);
                 encomenda.mudarStatus(StatusEncomenda.NA_FILA, HistoricoEncomenda.AUTOR_SISTEMA,
                         "Entrou na fila de produção.");
+                cobrancaService.cancelarAbertasDaEncomenda(encomenda.getId(), "O sinal já foi pago.");
             }
-            case PRONTA, CANCELADA -> filaService.removerEncomenda(encomenda.getId());
+            case PRONTA -> filaService.removerEncomenda(encomenda.getId());
+            case CANCELADA -> {
+                filaService.removerEncomenda(encomenda.getId());
+                cobrancaService.cancelarAbertasDaEncomenda(encomenda.getId(), "Encomenda cancelada.");
+            }
             default -> {
                 // sem efeito extra
             }

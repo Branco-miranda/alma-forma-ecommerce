@@ -29,6 +29,7 @@ public record PedidoAdminResposta(
         LocalDate dataEstimadaEntrega,
         Instant pagarAte,
         String codigoRastreio,
+        List<CobrancaAdminResposta> cobrancas,
         List<Historico> historico,
         Instant criadoEm,
         Instant atualizadoEm

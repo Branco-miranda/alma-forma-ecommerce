@@ -12,11 +12,14 @@ AMS: uma cor por peça; produtos coloridos são montados com peças encaixadas).
 - **Etapa 3B:** vitrine pública em HTML/CSS/JS puro (raiz do site): inicial, produtos, produto,
   carrinho, encomenda personalizada e acompanhamento.
 - **Etapa 4:** checkout como convidado, pedidos com reserva de estoque, status com histórico,
-  acompanhamento por link, tela de pedidos no painel e funil de compra. O pagamento de verdade
-  (Pix e cartão) vem na etapa 6; até lá o admin marca o pedido como pago.
+  acompanhamento por link, tela de pedidos no painel e funil de compra.
 - **Etapa 5:** frete pelo Melhor Envio (começando no sandbox), com cache curto, tabela de reserva por
   região quando o serviço falha, frete grátis opcional e recálculo do frete ao criar o pedido.
   Etiquetas são emitidas à mão no painel do Melhor Envio; o pedido guarda o serviço, a caixa e o rastreio.
+- **Etapa 6:** pagamento com Pix e cartão pelo Mercado Pago (Checkout Pro, começando em modo de
+  testes), para pedidos e para o sinal das encomendas. Webhook com assinatura conferida e
+  idempotente, status sempre consultado na API do Mercado Pago, valor divergente recusado,
+  alertas no painel e reembolso registrado à mão. A loja nunca vê dados de cartão.
 
 ## Pré-requisitos
 
@@ -60,6 +63,10 @@ Spring Boot, e está no `.gitignore` (nunca deve ser versionado).
 | `MELHOR_ENVIO_CEP_ORIGEM`| CEP de onde as encomendas saem (8 números)                        |
 | `MELHOR_ENVIO_CONTATO`   | E-mail técnico que o Melhor Envio exige no cabeçalho `User-Agent` |
 | `MELHOR_ENVIO_SERVICOS`  | Opcional: IDs dos serviços aceitos, ex.: `1,2` (Correios PAC e SEDEX). Vazio = todos |
+| `MERCADO_PAGO_ACCESS_TOKEN` | Access Token da aplicação no Mercado Pago (credenciais de teste para começar). Vazio = sem pagamento online |
+| `MERCADO_PAGO_WEBHOOK_SECRET` | Assinatura secreta dos webhooks (*Suas integrações > Webhooks*). Vazio = toda notificação é recusada |
+| `MERCADO_PAGO_TESTE`     | `true` (padrão) = credenciais de teste (página de testes do Checkout Pro); `false` = produção |
+| `LOJA_URL_PUBLICA`       | Endereço público da loja (ex.: `https://almaforma.com.br`). Vira a URL de volta do cliente e, se for HTTPS, a URL do webhook (padrão `http://localhost:8080`) |
 
 Em produção, não use `.env`: defina essas mesmas variáveis no servidor. Variáveis reais do
 sistema têm prioridade sobre o `.env`.
@@ -144,13 +151,13 @@ A raiz do site (**http://localhost:8080**) é a vitrine; o painel fica sempre em
 
 | Tela | O que faz |
 |------|-----------|
-| **Início** | Pedidos aguardando pagamento, filamentos abaixo do mínimo, itens na fila e tempo total, encomendas novas e encomendas aguardando o cliente (aprovação ou sinal). |
-| **Pedidos** | Funil de compra dos últimos 30 dias e lista com filtro por status, busca (nome ou e-mail do cliente) e paginação. O detalhe mostra itens (com o que está reservado), endereço com botão *Copiar endereço*, frete escolhido (serviço, origem e caixa com peso e medidas, para emitir a etiqueta), ajuste do frete (só antes do pagamento), botões de status (só os permitidos), cliente com link do WhatsApp, rastreio e histórico. |
+| **Início** | Pagamentos que pedem atenção (pago com o pedido cancelado, em duplicidade, valor divergente ou contestação), pedidos aguardando pagamento, filamentos abaixo do mínimo, itens na fila e tempo total, encomendas novas e encomendas aguardando o cliente (aprovação ou sinal). |
+| **Pedidos** | Funil de compra dos últimos 30 dias e lista com filtro por status, busca (nome ou e-mail do cliente) e paginação. O detalhe mostra itens (com o que está reservado), endereço com botão *Copiar endereço*, frete escolhido (serviço, origem e caixa com peso e medidas, para emitir a etiqueta), **pagamentos** (cada tentativa no Mercado Pago com status, ID do pagamento, alerta e *Registrar reembolso*), ajuste do frete (só antes do pagamento), botões de status (só os permitidos), cliente com link do WhatsApp, rastreio e histórico. |
 | **Produtos** | Lista com busca (nome, slug ou SKU), filtro por status e paginação. O formulário tem as abas **Dados**, **Peças**, **Variantes**, **Custo**, **Imagens** e **Origem do modelo**. Em Dados e em Custo, o custo de cada variante e a **margem do preço digitado** mudam enquanto você digita. |
 | **Filamentos** | Cadastro, estoque em gramas e **estoque mínimo** (padrão 250 g). |
 | **Produção** | Registrar peças prontas (mostra o filamento gasto ou o que falta) e a fila, com ordem ajustada pelos botões ↑ ↓. |
-| **Encomendas** | Lista com filtro por status. O detalhe mostra imagens, estimativa de custo, orçamento com link para o cliente, mudanças de status (só as permitidas), histórico e notas internas. |
-| **Configurações** | Parâmetros do custo, volume da impressora, % de sinal, preparo da pronta entrega, prazo para pagar, frete grátis, tabela de frete de reserva por região e nome da loja (só leitura, vem de `LOJA_NOME`). |
+| **Encomendas** | Lista com filtro por status. O detalhe mostra imagens, estimativa de custo, orçamento com link para o cliente, pagamentos do sinal (como nos pedidos), mudanças de status (só as permitidas), histórico e notas internas. |
+| **Configurações** | Parâmetros do custo, volume da impressora, % de sinal, preparo da pronta entrega, prazo para pagar, parcelas máximas no cartão, frete grátis, tabela de frete de reserva por região e nome da loja (só leitura, vem de `LOJA_NOME`). |
 
 **Como foi feito:**
 
@@ -227,10 +234,10 @@ no painel (os do perfil `dev` começam em rascunho).
 | `/produtos.html` | Catálogo com **busca por nome** e paginação. Cada card mostra foto, nome, preço, disponibilidade e cores |
 | `/produto.html?slug=…` | Galeria, **escolha da cor** (cores esgotadas ficam desabilitadas), preço, disponibilidade (**"Pronta entrega"** ou **"Sob encomenda · produzido em até N dias"**), quantidade e botão **Comprar**. Tem também o aviso sobre as linhas da impressão 3D e o link "Pedir encomenda personalizada" |
 | `/carrinho.html` | Itens com preço e disponibilidade **conferidos pelo servidor**, + e −, remover, total e botão **Finalizar compra** (desabilitado se algum item estiver indisponível) |
-| `/checkout.html` | Compra como convidado: nome, e-mail, WhatsApp e endereço. O **CEP preenche cidade e estado** (e rua e bairro, se vazios) pela consulta do servidor e **traz as opções de frete** (serviço, preço e data de chegada; a mais barata já vem marcada). Os campos são validados enquanto você digita. O resumo mostra frete, total e a **data estimada de entrega** (produção + frete, em dias úteis) |
-| `/pedido.html?token=…` | Acompanhamento do pedido: situação, prazo para pagar, código de rastreio, itens, valores, cidade de destino e histórico. Sem token, pede o link ou o código |
+| `/checkout.html` | Compra como convidado: nome, e-mail, WhatsApp e endereço. O **CEP preenche cidade e estado** (e rua e bairro, se vazios) pela consulta do servidor e **traz as opções de frete** (serviço, preço e data de chegada; a mais barata já vem marcada). Os campos são validados enquanto você digita. O resumo mostra frete, total e a **data estimada de entrega** (produção + frete, em dias úteis). O cliente escolhe **Pix ou cartão** |
+| `/pedido.html?token=…` | Acompanhamento do pedido: situação, prazo para pagar, botões **Pagar com Pix** / **Pagar com cartão** (levam à página do Mercado Pago) e *Já paguei: atualizar*, código de rastreio, itens, valores, cidade de destino e histórico. Ao voltar do Mercado Pago, confere o pagamento sozinha. Sem token, pede o link ou o código |
 | `/encomenda.html` | Formulário de encomenda personalizada, com até 3 imagens e campo isca. Vindo de um produto (`?produto=slug`), já leva o produto como base |
-| `/acompanhar.html?token=…` | Situação, orçamento, botões **Aprovar** e **Recusar**, e histórico. Sem token, pede o link ou o código |
+| `/acompanhar.html?token=…` | Situação, orçamento, botões **Aprovar** e **Recusar**, **pagar o sinal** (Pix ou cartão) depois de aprovar, e histórico. Sem token, pede o link ou o código |
 
 **Como foi feito:**
 
@@ -305,12 +312,14 @@ Publique pelo menos um produto **em estoque** com peças prontas e um **sob enco
    preenchidos. Sem internet, aparece o aviso para preencher à mão, e o pedido continua possível.
 3. **Prazo:** o resumo mostra frete, total e *"Entrega estimada até …"*, com a conta em dias úteis
    (o maior prazo de produção dos itens + o prazo do frete).
-4. **Pedido:** finalize. O carrinho esvazia e abre a página do pedido com *"Aguardando pagamento"*
-   e o horário-limite da reserva. Guarde o link.
+4. **Pedido:** finalize. O carrinho esvazia e abre a página do pedido com *"Aguardando pagamento"*,
+   o horário-limite da reserva e os botões de pagar. Guarde o link (o pagamento está no roteiro
+   seguinte).
 5. **Painel → Pedidos:** o pedido aparece; o funil mostra as etapas contadas. No Início, o cartão
    *Pedidos aguardando pagamento* mostra o pedido.
 6. **Detalhe:** o item em estoque aparece com *"1 reservada(s)"*. Ajuste o frete: total e data
-   mudam. *Marcar como pago*: o item sob encomenda entra na fila (em Produção, com *ver pedido*).
+   mudam. *Marcar como pago* (pagamento recebido fora do Mercado Pago): o item sob encomenda entra
+   na fila (em Produção, com *ver pedido*).
 7. **Rastreio:** informe um código. Recarregue a página do cliente: o código aparece lá.
 8. **Cancelar:** faça outro pedido de um item em estoque, veja o estoque baixar no produto e
    cancele o pedido no painel: o estoque volta.
@@ -385,6 +394,108 @@ a resposta é 409: o checkout cota de novo e o cliente escolhe outra, que pode s
 **Etiqueta:** emitida à mão no painel do Melhor Envio. O detalhe do pedido no painel mostra o
 serviço escolhido e a caixa usada no cálculo (peso e medidas); depois, informe o rastreio.
 
+## Pagamento (Mercado Pago)
+
+**Fluxo escolhido: Checkout Pro** (página de pagamento hospedada pelo Mercado Pago). O cliente
+escolhe Pix ou cartão na loja, clica em *Pagar* e paga na página do Mercado Pago, que já vem só com
+o método escolhido. **Nenhum dado de cartão passa pela loja**, a loja não pede CPF e a CSP do site
+não muda. A loja guarda só os IDs do Mercado Pago, o status e o valor de cada cobrança.
+
+**Configurar (comece em modo de testes):**
+
+1. Em https://www.mercadopago.com.br/developers, crie uma aplicação (*Suas integrações → Criar
+   aplicação*, produto *Checkout Pro*).
+2. Em *Credenciais de teste*, copie o **Access Token** para `MERCADO_PAGO_ACCESS_TOKEN` e deixe
+   `MERCADO_PAGO_TESTE=true`.
+3. Em *Webhooks → Configurar notificações*, informe `https://SEU-ENDERECO/api/pagamentos/webhook`,
+   marque o evento **Pagamentos** e salve. Copie a **assinatura secreta** para
+   `MERCADO_PAGO_WEBHOOK_SECRET`.
+4. Defina `LOJA_URL_PUBLICA` (o endereço público da loja) e reinicie. O log mostra
+   *"Pagamento: Mercado Pago em modo TESTE."*.
+5. Para produção: use as **credenciais de produção** e `MERCADO_PAGO_TESTE=false`.
+
+Sem Access Token, o checkout continua funcionando: o pedido é criado e o pagamento é combinado à
+mão (como na etapa 4). O log avisa.
+
+> **Testando no computador (localhost):** o Mercado Pago não manda notificações para `localhost` e
+> só aceita URL de notificação em HTTPS. Mesmo assim o pagamento é confirmado: quando o cliente volta
+> do Mercado Pago (ou clica em *Já paguei: atualizar*), a loja **consulta o pagamento na API do
+> Mercado Pago**. Para testar o webhook de verdade, use um túnel HTTPS (ex.: ngrok) e configure a URL
+> dele no painel do Mercado Pago. Pela documentação, pagamentos feitos com credenciais de teste
+> **não mandam** a notificação configurada na preferência, só a do painel.
+
+**Como funciona:**
+
+1. **Criar o pedido** grava o pedido e a reserva e, logo depois (fora da transação), abre a página
+   de pagamento no Mercado Pago (`POST /checkout/preferences`). Se o Mercado Pago falhar, o pedido
+   continua criado e o cliente tenta de novo pelo botão da página do pedido.
+2. **Página de pagamento:** um item com o total do pedido, nossa `external_reference` (aleatória, não
+   revela o ID do pedido), e-mail do cliente pré-preenchido, URL de volta para a página do pedido e,
+   se a URL pública for HTTPS, URL de notificação e volta automática.
+   - **Pix:** cartões, boleto e lotérica ficam de fora.
+   - **Cartão:** Pix, boleto e lotérica ficam de fora; parcelas até o máximo das Configurações
+     (padrão 1, à vista).
+   - **Validade:** a página vence junto com a reserva do pedido. O código Pix vale pelo menos 31
+     minutos, porque o Pix exige no mínimo 30.
+   - **Repetição:** clicar de novo reaproveita a mesma página. Trocar de método cancela a página
+     anterior e a encerra no Mercado Pago, para só uma poder ser paga.
+3. **Webhook** (`POST /api/pagamentos/webhook`, sem login e sem CSRF):
+   - **Assinatura:** confere o cabeçalho `x-signature`, um HMAC-SHA256 de
+     `id:[data.id];request-id:[x-request-id];ts:[ts];` com a assinatura secreta. Inválida → **401**,
+     sem consultar nada.
+   - **Consulta:** válida → consulta `GET /v1/payments/{id}` na API do Mercado Pago e **só confia
+     nessa resposta**. O aviso só diz qual pagamento olhar.
+   - **Falha da API:** se a API não responder → **503**, e o Mercado Pago reenvia mais tarde.
+4. **Idempotente:** cobrança e pedido são travados no banco. O mesmo status aplicado de novo não muda
+   nada. Os efeitos (pedido **PAGO**, item sob encomenda na fila, funil) só acontecem na primeira vez
+   que a cobrança vira aprovada. Um aviso atrasado (ex.: cartão recusado antes da aprovação) não
+   desfaz a aprovação.
+5. **Valor conferido:** aprovado com valor (ou moeda) diferente do cobrado, ou do total atual do
+   pedido, vira **DIVERGENTE**. Nada é liberado e o painel alerta.
+6. **Recusado ou expirado:** o pedido continua *Aguardando pagamento*, o cliente pode tentar de novo
+   e a reserva expira normalmente no prazo das Configurações.
+7. **Pago depois do cancelamento** (ex.: Pix pago após o prazo): a cobrança fica aprovada, o pedido
+   continua cancelado e o painel alerta para reembolsar. O mesmo vale para pagamento em duplicidade.
+8. **Volta do cliente:** a página do pedido lê o `payment_id` que o Mercado Pago põe na URL e pede ao
+   servidor para conferir (`POST /api/pedidos/{token}/pagamento/conferir`). O servidor consulta a API
+   e só aplica se o pagamento for de uma cobrança daquele pedido. Os parâmetros saem da barra de
+   endereço.
+9. **Sinal das encomendas:** mesmo mecanismo. Ao aprovar o orçamento, a encomenda passa sozinha para
+   *Aguardando sinal* e o link do cliente mostra os botões de pagar o valor do sinal (página válida
+   por 24 h). Pago → `SINAL_PAGO` → fila de produção.
+10. **Reembolso:** feito no painel do Mercado Pago; no painel da loja, *Registrar reembolso* na
+    cobrança guarda valor, motivo, quem e quando. Não muda o status do pedido: cancele à parte, se
+    for o caso.
+11. **Logs:** só IDs (cobrança, pedido, pagamento) e status. Nunca nome, e-mail ou o corpo das
+    respostas do Mercado Pago, que trazem dados do pagador.
+
+**Status da cobrança:** `PENDENTE`, `EM_ANALISE`, `APROVADA`, `RECUSADA`, `EXPIRADA`, `CANCELADA`,
+`DIVERGENTE`, `REEMBOLSADA` e `CONTESTADA` (chargeback ou mediação).
+
+## Roteiro manual de verificação do pagamento
+
+Com as credenciais **de teste** configuradas (ver acima) e um produto publicado:
+
+1. **Pix:** finalize um pedido escolhendo Pix e clique em *Pagar com Pix*. A página do Mercado Pago
+   mostra só Pix (sem boleto nem cartão). Volte para a loja: a página do pedido mostra *"Você abriu o
+   pagamento por Pix…"*.
+2. **Cartão aprovado:** no mesmo pedido, clique em *Pagar com cartão*. Pague com um
+   [cartão de teste](https://www.mercadopago.com.br/developers/pt/docs/checkout-pro/additional-content/test-cards)
+   com o titular **APRO** (CPF 12345678909), numa janela anônima. Ao voltar, o pedido aparece
+   *Pagamento confirmado*. No painel, a cobrança fica *Aprovada* e o item sob encomenda vai para a fila.
+3. **Cartão recusado:** em outro pedido, use o titular **OTHE**. O pedido continua *Aguardando
+   pagamento*, com *"O pagamento não foi aprovado…"* e os botões para tentar de novo.
+4. **Parcelas:** em Configurações, ponha 3 parcelas. A página do cartão oferece até 3x.
+5. **Sinal:** orce uma encomenda, aprove pelo link do cliente e pague o sinal com o cartão APRO. A
+   encomenda vai para *Na fila*.
+6. **Webhook (opcional, com túnel HTTPS):** configure a URL do túnel no painel do Mercado Pago e use
+   *Simular notificação* no painel. O log mostra a cobrança mudando de status; uma assinatura errada
+   recebe 401.
+7. **Pago depois do prazo:** com *Prazo para pagar* em 5 minutos, gere um Pix e deixe o pedido
+   expirar. Se o pagamento for aprovado depois, o Início do painel mostra o alerta. Reembolse no
+   Mercado Pago e registre o reembolso na cobrança: o alerta some.
+8. **Console (F12):** sem erros de script nem de CSP nas páginas de pedido e de acompanhamento.
+
 ## Endpoints
 
 ### Públicos (sem login)
@@ -402,11 +513,16 @@ serviço escolhido e a caixa usada no cálculo (peso e medidas); depois, informe
 | GET    | `/api/encomendas/{token}`           | Acompanhamento: status, orçamento e prazo |
 | POST   | `/api/encomendas/{token}/aprovar`   | Cliente aprova o orçamento (exige CSRF) |
 | POST   | `/api/encomendas/{token}/recusar`   | Cliente recusa o orçamento (exige CSRF) |
+| POST   | `/api/encomendas/{token}/pagamento` | `{"metodo": "PIX" \| "CARTAO"}` → `{url, metodo, valor, pagarAte}` da página do Mercado Pago para o sinal (exige CSRF). 409 se não há sinal aguardando |
+| POST   | `/api/encomendas/{token}/pagamento/conferir` | `{"pagamentoId"}` opcional → consulta o pagamento na API do Mercado Pago e devolve a encomenda (exige CSRF; 30 por IP por hora) |
 | GET    | `/api/cep/{cep}`                    | Rua, bairro, cidade e UF do CEP (consulta no ViaCEP feita pelo servidor); 400 se não tiver 8 números, 404 se não existir, 503 se o serviço estiver fora |
 | POST   | `/api/checkout/resumo`              | `{"itens": [...]}` → itens conferidos, valor dos produtos, prazo de produção e, se ligado, a partir de quanto o frete é grátis (exige CSRF) |
 | POST   | `/api/frete/cotar`                  | `{"cep", "itens": [{"sku", "quantidade"}]}` → `origem`, `aviso`, `opcoes` com `codigo`, `servico`, `preco`, `gratis`, prazos, data estimada e total (exige CSRF). 400 se um produto não tem peso/medidas |
-| POST   | `/api/pedidos`                      | Cria o pedido e reserva o estoque (exige CSRF); 201 com `token`, total, prazo para pagar e data estimada. 409 sem estoque ou com opção de frete que não existe mais, 429 acima do limite |
-| GET    | `/api/pedidos/{token}`              | Acompanhamento: status, itens, valores, data estimada, rastreio, cidade/UF e histórico |
+| POST   | `/api/pedidos`                      | Cria o pedido e reserva o estoque (exige CSRF); 201 com `token`, total, prazo para pagar, data estimada e `urlPagamento` (ou `avisoPagamento`, se o Mercado Pago não abriu). 409 sem estoque ou com opção de frete que não existe mais, 429 acima do limite |
+| GET    | `/api/pedidos/{token}`              | Acompanhamento: status, itens, valores, data estimada, rastreio, cidade/UF, histórico, `podePagar` e a última tentativa de pagamento (`pagamento`: método e status) |
+| POST   | `/api/pedidos/{token}/pagamento`    | `{"metodo": "PIX" \| "CARTAO"}` → `{url, metodo, valor, pagarAte}` da página do Mercado Pago (reaproveita a aberta). 409 se o pedido já foi pago, cancelado ou o prazo acabou; 503 se o Mercado Pago não respondeu |
+| POST   | `/api/pedidos/{token}/pagamento/conferir` | `{"pagamentoId"}` opcional (o `payment_id` da URL de volta) → consulta na API do Mercado Pago e devolve o pedido atualizado (exige CSRF; 30 por IP por hora) |
+| POST   | `/api/pagamentos/webhook`           | Notificação do Mercado Pago (sem CSRF). 200 depois de aplicar, 401 com assinatura inválida, 503 se a API do Mercado Pago não respondeu |
 | POST   | `/api/funil`                        | `{"etapa": "PRODUTO_VISTO" \| "CARRINHO_ADICIONADO" \| "CHECKOUT_INICIADO"}` → 204 (exige CSRF) |
 
 Corpo de `POST /api/pedidos`:
@@ -418,6 +534,7 @@ Corpo de `POST /api/pedidos`:
   "endereco": {"cep": "01001000", "logradouro": "Praça da Sé", "numero": "100", "complemento": "",
                "bairro": "Sé", "cidade": "São Paulo", "uf": "SP"},
   "freteOpcao": "me-1",
+  "metodoPagamento": "PIX",
   "website": ""
 }
 ```
@@ -497,7 +614,7 @@ Corpo de criação/edição (só `nome` e `precoVenda` são obrigatórios):
 | GET/POST | `/api/admin/fila`                   | Fila com tempo estimado / adiciona `{"varianteId", "quantidade", "origem"}` (`ESTOQUE`, `ENCOMENDA` ou `PEDIDO`) no fim |
 | PUT    | `/api/admin/fila/ordem`               | `{"itemIds": [3, 1, 2]}` com todos os itens na nova ordem |
 | DELETE | `/api/admin/fila/{itemId}`            | Remove o item |
-| GET/PUT | `/api/admin/configuracoes`           | Parâmetros de custo, volume de impressão, % de sinal padrão, prazos dos pedidos, `freteGratisAtivo`, `freteGratisAcima` e `freteReserva` (as 5 regiões: `{"regiao", "valor", "prazoDias"}`) |
+| GET/PUT | `/api/admin/configuracoes`           | Parâmetros de custo, volume de impressão, % de sinal padrão, prazos dos pedidos, `parcelasMaximas` (1 a 12), `freteGratisAtivo`, `freteGratisAcima` e `freteReserva` (as 5 regiões: `{"regiao", "valor", "prazoDias"}`) |
 
 **Encomendas personalizadas (admin)**
 
@@ -519,7 +636,9 @@ Corpo de criação/edição (só `nome` e `precoVenda` são obrigatórios):
 | GET    | `/api/admin/pedidos/{id}`                         | Tudo: cliente, endereço, itens (SKU e reserva), valores, rastreio, histórico e próximos status permitidos |
 | POST   | `/api/admin/pedidos/{id}/status`                  | `{"status": "...", "observacao": "..."}`; cancelar é `{"status": "CANCELADO"}` |
 | PUT    | `/api/admin/pedidos/{id}/rastreio`                | `{"codigo": "BR123456789BR"}` (não vale para pedido cancelado) |
-| PUT    | `/api/admin/pedidos/{id}/frete`                   | `{"valor": 18.50, "prazoDias": 5}`: só enquanto aguarda pagamento; recalcula total e data |
+| PUT    | `/api/admin/pedidos/{id}/frete`                   | `{"valor": 18.50, "prazoDias": 5}`: só enquanto aguarda pagamento; recalcula total e data e cancela a página de pagamento aberta (o valor mudou) |
+| GET    | `/api/admin/cobrancas/alertas`                    | Cobranças que pedem ação: pago com pedido/encomenda cancelado, em duplicidade, valor divergente ou contestação |
+| POST   | `/api/admin/cobrancas/{id}/reembolso`             | `{"valor": 94.80, "observacao": "..."}` → 204. Registra o reembolso feito no painel do Mercado Pago (só cobrança paga, uma vez, até o valor pago). Não muda o pedido |
 | GET    | `/api/admin/funil?dias=30`                        | Contagem de cada etapa do funil no período e % em relação a "produto visto" |
 
 ## Encomendas personalizadas
@@ -563,8 +682,10 @@ CONCLUIDA, RECUSADA e CANCELADA são finais
 - `ORCADA` só pelo endpoint de orçamento, porque ele exige valor, sinal, prazo e validade.
 - Aprovar exige orçamento **dentro da validade** (pelo link ou pelo admin, quando o cliente
   aprova pelo WhatsApp).
-- **`SINAL_PAGO`** (por ora marcado pelo admin; o pagamento real virá depois): cria o item na fila
-  de produção com origem `ENCOMENDA` e a encomenda passa **sozinha** para `NA_FILA`.
+- **`APROVADA_PELO_CLIENTE` passa sozinha para `AGUARDANDO_SINAL`** (etapa 6): o link do cliente já
+  mostra os botões para pagar o sinal no Mercado Pago (ver *Pagamento*).
+- **`SINAL_PAGO`** (pelo Mercado Pago, ou marcado pelo admin quando o sinal foi pago por fora): cria
+  o item na fila de produção com origem `ENCOMENDA` e a encomenda passa **sozinha** para `NA_FILA`.
 - `PRONTA` ou `CANCELADA` tiram a encomenda da fila.
 
 **Orçamento:** `valorTotal`, `percentualSinal` (vazio = sinal padrão das configurações, 50%),
@@ -650,6 +771,7 @@ src/main/java/br/com/loja/
 ├── armazenamento/     # Interface de armazenamento de imagens + implementação em disco local
 ├── cep/               # Consulta de CEP (ViaCEP)
 ├── frete/             # Cotação de frete (Melhor Envio), regra da caixa e cache das cotações
+├── pagamento/         # Interface GatewayPagamento + Mercado Pago (Checkout Pro) e assinatura do webhook
 └── config/            # Segurança, imagens, admin inicial e seed do perfil dev
 src/main/resources/
 ├── application.properties
@@ -783,8 +905,8 @@ src/main/resources/
 - **Pedido não pago é cancelado sozinho** depois do *prazo para pagar* (padrão 30 minutos,
   configurável de 5 minutos a 7 dias), e a reserva volta ao estoque. Uma tarefa agendada confere
   a cada minuto; cada pedido é cancelado na sua própria transação, com a linha travada, para não
-  brigar com o admin marcando o mesmo pedido como pago. Enquanto o pagamento for confirmado à mão,
-  **sugiro usar um prazo maior, como 1440 minutos (24 horas)**.
+  brigar com o admin marcando o mesmo pedido como pago. (Etapa 6: com o pagamento online, o padrão
+  de 30 minutos volta a fazer sentido; sem Access Token, use um prazo maior, como 1440 minutos.)
 - **Mudanças de status travam a linha do pedido** (`SELECT … FOR UPDATE`), então dois cliques ao
   mesmo tempo não aplicam a mesma mudança duas vezes.
 - **Sob encomenda não reserva nada:** ao virar `PAGO`, cada item entra no fim da fila com origem
@@ -800,8 +922,8 @@ src/main/resources/
 - **Funil sem dados pessoais:** só uma contagem por dia e etapa (produto visto, adicionou ao
   carrinho, iniciou o checkout, pedido criado, pedido pago). Sem IP, cookie ou identificador. As
   duas últimas etapas só o servidor conta; o checkout é contado uma vez por sessão do navegador.
-- **Textos provisórios:** a mensagem *"Vamos enviar os dados para pagamento…"* vale até o
-  pagamento real (etapa 6).
+- **Textos provisórios:** a mensagem *"Vamos enviar os dados para pagamento…"* valeu até o
+  pagamento real (etapa 6). Hoje ela só aparece quando o Mercado Pago não está configurado.
 
 ### Etapa 5 (frete com Melhor Envio)
 
@@ -834,6 +956,69 @@ src/main/resources/
 - **Simulador do Melhor Envio nos testes**: um servidor HTTP do próprio JDK numa porta local
   (`MelhorEnvioSimulado`). O cliente real é usado de ponta a ponta (cabeçalhos, JSON, tempo limite).
 
+### Etapa 6 (pagamento com Pix e cartão)
+
+- **Mercado Pago com Checkout Pro** (você escolheu), atrás da interface `GatewayPagamento`. Trocar de
+  gateway = nova implementação e nova rota de webhook, se o formato for outro; o resto não muda. A
+  implementação começa em **modo de testes** (`MERCADO_PAGO_TESTE=true`).
+- **Sem SDK do Mercado Pago:** a API é chamada com o cliente HTTP do Spring, como o Melhor Envio, e a
+  assinatura do webhook é conferida com HMAC do próprio Java. Nenhuma dependência nova.
+- **Cobrança separada do pedido** (tabela `cobrancas`, migração V8): um pedido pode ter várias
+  tentativas (trocou de Pix para cartão, recusou e tentou de novo). Cada uma guarda só o ID da
+  página, o ID do pagamento, o status, o motivo dado pelo gateway e o valor. Um `CHECK` liga cada
+  cobrança a um pedido **ou** a uma encomenda, e um índice único impede o mesmo pagamento em duas.
+- **Nunca confiar no aviso:** webhook e volta do cliente só dizem qual pagamento consultar; status,
+  valor e referência vêm de `GET /v1/payments/{id}`. Por isso a notificação não precisa de CSRF e
+  a conferência na volta é segura.
+- **Ordem das travas igual em toda a aplicação:** pedido (ou encomenda) e depois a cobrança. As
+  chamadas ao gateway ficam fora das transações.
+- **Valor divergente não libera** e vira alerta. O valor é comparado com o cobrado **e** com o total
+  atual do pedido: se o admin ajustar o frete, a página antiga é cancelada e, se for paga mesmo assim,
+  cai como divergente.
+- **Pago depois do cancelamento: registrar e alertar** (você escolheu). O pedido continua cancelado
+  (o estoque pode já ter sido vendido) e o Início do painel mostra o alerta até o reembolso ser
+  registrado. Para diminuir o risco, a página de pagamento vence junto com a reserva.
+- **Sinal logo após aprovar** (você escolheu): `APROVADA_PELO_CLIENTE → AGUARDANDO_SINAL` é
+  automático, pelo `sistema`. O admin ainda pode marcar o sinal (ou o pedido) como pago à mão, para
+  pagamentos feitos por fora; isso cancela as páginas em aberto.
+- **Parcelas configuráveis no painel** (você escolheu), padrão 1 (à vista). Quem paga os juros é
+  definido na conta do Mercado Pago.
+- **O checkout leva à página do pedido, e não direto ao Mercado Pago:** o cliente vê e guarda o link
+  do pedido antes de sair da loja (ainda não mandamos e-mail). A página do Mercado Pago já fica
+  criada, então o botão *Pagar* abre na hora.
+- **Referência aleatória** (`external_reference`), e não o ID do pedido: o Mercado Pago não fica
+  sabendo quantos pedidos a loja tem. O token do pedido vai na URL de volta (é para lá que o cliente
+  volta), como já acontecia no link de acompanhamento.
+- **Simulador do Mercado Pago nos testes** (`MercadoPagoSimulado`), no mesmo modelo do Melhor Envio.
+
+**O que assumi sem conseguir confirmar na documentação** (confira na primeira compra de teste):
+
+1. **Pix é o tipo `bank_transfer`** e boleto/lotérica são `ticket`/`atm` em
+   `payment_methods.excluded_payment_types`. A página de exclusão de meios só cita `ticket` como
+   exemplo e manda consultar `/v1/payment_methods`.
+2. **Em modo de testes, o cliente vai para `sandbox_init_point`** (e para `init_point` em
+   produção). A documentação atual fala em contas e credenciais de teste, mas não deixa claro qual
+   dos dois links usar. Se o `sandbox_init_point` não vier, o código usa o `init_point`.
+3. **`date_of_expiration` na preferência vale para o Pix**, e o mínimo de 30 minutos do Pix vale
+   também no Checkout Pro (a regra dos 30 minutos está na página do Pix pela API de pagamentos).
+4. **`auto_return` só é aceito com URL HTTPS** (como a `notification_url`). Por isso, em `localhost`
+   o cliente volta clicando no botão da página do Mercado Pago.
+5. **Lista de status do pagamento** (`approved`, `pending`, `authorized`, `in_process`,
+   `in_mediation`, `rejected`, `cancelled`, `refunded`, `charged_back`) e `cancelled` com
+   `status_detail = expired` para o Pix vencido. A referência da API não lista os status nas páginas
+   que consegui ler; veio da página de status do Checkout API.
+6. **Montagem da assinatura do webhook** (`id:…;request-id:…;ts:…;`, HMAC-SHA256 em hexadecimal,
+   partes ausentes omitidas, `data.id` em minúsculas). A página em português só mostra o uso pelos
+   SDKs; o formato veio das versões em outros idiomas e do comportamento conhecido do SDK.
+7. **Sem tolerância de horário no `ts` da assinatura:** a documentação sugere, mas não diz se `ts` vem
+   em segundos ou milissegundos, nem se muda nos reenvios. Repetir um aviso antigo não causa dano,
+   porque o status vem sempre da API.
+8. **`X-Idempotency-Key` na criação da preferência:** a documentação o exige na criação de
+   pagamentos; aqui ele vai também na preferência, por segurança (deve ser ignorado se não for usado).
+9. **`transaction_amount` é o valor cobrado do item** (sem juros do parcelamento). Se o Mercado Pago
+   devolver o valor com juros quando o cliente parcelar, a cobrança vira DIVERGENTE e é preciso ajustar
+   a regra (ex.: comparar `transaction_details` ou aceitar valor maior).
+
 ### Dependências e por que cada uma existe
 
 | Dependência                     | Motivo                                                       |
@@ -850,7 +1035,7 @@ src/main/resources/
 | `spring-boot-testcontainers` (teste)        | Liga o contêiner do PostgreSQL ao Spring automaticamente |
 | `testcontainers-postgresql` (teste)         | Sobe o PostgreSQL em Docker durante os testes    |
 
-As etapas 3, 2B, 4 e 5 não adicionaram nenhuma dependência Java. O painel (3A) usa o **Tabler 1.6.1
+As etapas 3, 2B, 4, 5 e 6 não adicionaram nenhuma dependência Java. O painel (3A) usa o **Tabler 1.6.1
 (MIT)**, copiado para `static/admin/vendor/` (CSS e JS já compilados, sem Node.js nem etapa de build).
 
 ## Pendências conhecidas
@@ -864,8 +1049,13 @@ As etapas 3, 2B, 4 e 5 não adicionaram nenhuma dependência Java. O painel (3A)
 - Licenças livres: muitas (ex.: Creative Commons **NC**) **proíbem uso comercial**, e outras
   (ex.: **BY**) exigem crédito visível ao autor. Hoje origem e crédito são só internos; confira
   a licença antes de vender e decida se o crédito deve aparecer na vitrine.
-- Pagamento (Pix e cartão via gateway, etapa 6) virá numa etapa futura; hoje o sinal das
-  encomendas e o pagamento dos pedidos são marcados à mão pelo admin.
+- **Fazer uma compra de teste completa no Mercado Pago** (Pix e cartão APRO/OTHE) antes de trocar
+  para produção, conferindo os itens de *O que assumi* da etapa 6.
+- Reembolso pela API do Mercado Pago (hoje é feito no painel dele e só registrado na loja).
+- Rotina que confere sozinha as cobranças pendentes no Mercado Pago (hoje dependem do webhook ou da
+  volta do cliente; em `localhost`, sem túnel, só da volta).
+- Prazo para pagar de 30 minutos x Pix: o código Pix vale no mínimo 30 minutos, então um Pix gerado
+  perto do fim da reserva pode ser pago depois dela (vira o alerta de *pago depois do cancelamento*).
 - **Preencher peso e medidas da embalagem de todos os produtos** antes de abrir a loja (os já
   cadastrados não têm; sem eles o produto não pode ser comprado).
 - Limite por IP na cotação de frete (hoje só o cache protege a cota do Melhor Envio contra abuso).

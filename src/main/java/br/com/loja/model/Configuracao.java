@@ -74,6 +74,10 @@ public class Configuracao {
     @Column(name = "expiracao_reserva_minutos", nullable = false)
     private int expiracaoReservaMinutos;
 
+    /** Máximo de parcelas no cartão (migração V8); 1 = só à vista. */
+    @Column(name = "parcelas_maximas", nullable = false)
+    private int parcelasMaximas;
+
     @Column(name = "atualizado_em", nullable = false)
     private Instant atualizadoEm;
 
@@ -217,6 +221,14 @@ public class Configuracao {
 
     public void setExpiracaoReservaMinutos(int expiracaoReservaMinutos) {
         this.expiracaoReservaMinutos = expiracaoReservaMinutos;
+    }
+
+    public int getParcelasMaximas() {
+        return parcelasMaximas;
+    }
+
+    public void setParcelasMaximas(int parcelasMaximas) {
+        this.parcelasMaximas = parcelasMaximas;
     }
 
     public Instant getAtualizadoEm() {

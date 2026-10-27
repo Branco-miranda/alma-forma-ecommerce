@@ -26,6 +26,10 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
     @Query("select p from Pedido p where p.id = :id")
     Optional<Pedido> buscarComTrava(Long id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Pedido p where p.token = :token")
+    Optional<Pedido> buscarPorTokenComTrava(String token);
+
     /** IDs dos pedidos ainda não pagos cujo prazo para pagar já passou. */
     @Query("select p.id from Pedido p where p.status = br.com.loja.model.StatusPedido.AGUARDANDO_PAGAMENTO and p.pagarAte < :agora")
     List<Long> idsVencidos(Instant agora);

@@ -45,16 +45,18 @@ public class PedidoService {
     private final FilaProducaoService filaService;
     private final FunilService funilService;
     private final PedidoMapeador mapeador;
+    private final CobrancaService cobrancaService;
     private final TransactionTemplate transacao;
 
     public PedidoService(PedidoRepository repository, VarianteRepository varianteRepository,
                          FilaProducaoService filaService, FunilService funilService, PedidoMapeador mapeador,
-                         PlatformTransactionManager gerenciador) {
+                         CobrancaService cobrancaService, PlatformTransactionManager gerenciador) {
         this.repository = repository;
         this.varianteRepository = varianteRepository;
         this.filaService = filaService;
         this.funilService = funilService;
         this.mapeador = mapeador;
+        this.cobrancaService = cobrancaService;
         this.transacao = new TransactionTemplate(gerenciador);
     }
 
@@ -112,10 +114,19 @@ public class PedidoService {
             throw new RegraDeNegocioException("O frete só pode ser ajustado antes do pagamento.");
         }
         pedido.marcarFreteManual();
+        // A página de pagamento aberta cobra o total antigo: o cliente abre outra com o valor novo.
+        cobrancaService.cancelarAbertasDoPedido(pedido.getId(), "O valor do frete mudou.");
         pedido.definirEntrega(valor, prazoDias, pedido.getPrazoProducaoDias(),
                 DiasUteis.somar(EncomendaService.hoje(), pedido.getPrazoProducaoDias() + prazoDias));
         repository.flush();
         return mapeador.paraAdmin(pedido);
+    }
+
+    // ===================== Pagamento =====================
+
+    /** Pagamento aprovado no gateway (já conferido pelo PagamentoService, com o pedido travado). */
+    void confirmarPagamento(Pedido pedido, String observacao) {
+        transicionar(pedido, StatusPedido.PAGO, Pedido.AUTOR_SISTEMA, observacao);
     }
 
     // ===================== Expiração =====================
@@ -157,8 +168,9 @@ public class PedidoService {
     /**
      * Valida e aplica a mudança de status, com os efeitos:
      * <ul>
-     *   <li>PAGO: itens sob encomenda entram na fila de produção (origem PEDIDO);</li>
-     *   <li>CANCELADO: o estoque reservado volta e os itens saem da fila;</li>
+     *   <li>PAGO: itens sob encomenda entram na fila de produção (origem PEDIDO) e as outras páginas de
+     *       pagamento em aberto são canceladas (evita pagamento em dobro);</li>
+     *   <li>CANCELADO: o estoque reservado volta, os itens saem da fila e as páginas de pagamento são canceladas;</li>
      *   <li>PRONTO_PARA_ENVIO: os itens saem da fila (já foram produzidos).</li>
      * </ul>
      */
@@ -174,6 +186,7 @@ public class PedidoService {
                         filaService.adicionarDoPedido(pedido, item.getVariante(), item.getQuantidade());
                     }
                 }
+                cobrancaService.cancelarAbertasDoPedido(pedido.getId(), "O pedido já foi pago.");
                 Transacoes.aposCommit(() -> funilService.registrar(EtapaFunil.PEDIDO_PAGO));
             }
             case CANCELADO -> {
@@ -184,6 +197,7 @@ public class PedidoService {
                     }
                 }
                 filaService.removerDoPedido(pedido.getId());
+                cobrancaService.cancelarAbertasDoPedido(pedido.getId(), "Pedido cancelado.");
             }
             case PRONTO_PARA_ENVIO -> filaService.removerDoPedido(pedido.getId());
             default -> {

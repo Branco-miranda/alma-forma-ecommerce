@@ -18,6 +18,7 @@ import br.com.loja.model.Produto;
 import br.com.loja.model.StatusPedido;
 import br.com.loja.model.StatusProduto;
 import br.com.loja.model.Variante;
+import br.com.loja.pagamento.GatewayPagamento;
 import br.com.loja.repository.PedidoRepository;
 import br.com.loja.repository.VarianteRepository;
 import br.com.loja.service.excecao.CampoInvalidoException;
@@ -46,8 +47,7 @@ import java.util.Optional;
 public class CheckoutService {
 
     private static final Logger log = LoggerFactory.getLogger(CheckoutService.class);
-    private static final String MENSAGEM =
-            "Pedido recebido! Vamos enviar os dados para pagamento. Guarde o link para acompanhar.";
+    private static final String MENSAGEM = "Pedido recebido! Guarde o link para acompanhar.";
 
     private final SecureRandom aleatorio = new SecureRandom();
 
@@ -60,11 +60,12 @@ public class CheckoutService {
     private final PedidosProperties propriedades;
     private final FunilService funilService;
     private final FreteService freteService;
+    private final GatewayPagamento gateway;
 
     public CheckoutService(CarrinhoService carrinhoService, ConfiguracaoService configuracaoService,
                            VarianteRepository varianteRepository, PedidoRepository pedidoRepository,
                            ConsultaCep consultaCep, LimitadorPorIp limitadorPorIp, PedidosProperties propriedades,
-                           FunilService funilService, FreteService freteService) {
+                           FunilService funilService, FreteService freteService, GatewayPagamento gateway) {
         this.carrinhoService = carrinhoService;
         this.configuracaoService = configuracaoService;
         this.varianteRepository = varianteRepository;
@@ -74,6 +75,7 @@ public class CheckoutService {
         this.propriedades = propriedades;
         this.funilService = funilService;
         this.freteService = freteService;
+        this.gateway = gateway;
     }
 
     /**
@@ -89,7 +91,8 @@ public class CheckoutService {
                 .mapToInt(i -> FreteService.prazoDeProducao(i.disponibilidade(), i.prazoProducaoDias(), config))
                 .max().orElse(0);
         return new ResumoCheckoutResposta(carrinho.itens(), carrinho.total(), producao,
-                config.isFreteGratisAtivo() ? config.getFreteGratisAcima() : null, carrinho.podeFinalizar());
+                config.isFreteGratisAtivo() ? config.getFreteGratisAcima() : null, carrinho.podeFinalizar(),
+                gateway.configurado(), config.getParcelasMaximas());
     }
 
     /**

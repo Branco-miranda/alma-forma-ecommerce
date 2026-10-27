@@ -13,7 +13,9 @@ import java.util.List;
  * estimativa, notas internas, quem mudou cada status e contato (e-mail/WhatsApp): o token pode
  * ser repassado, então ele não deve revelar mais que o necessário. Campos nulos são omitidos.
  *
- * @param podeResponder true enquanto o orçamento pode ser aprovado ou recusado
+ * @param podeResponder  true enquanto o orçamento pode ser aprovado ou recusado
+ * @param podePagarSinal true se os botões de pagar o sinal (Pix ou cartão) devem aparecer
+ * @param pagamento      última tentativa de pagamento do sinal, enquanto ele é aguardado
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record EncomendaPublicaResposta(
@@ -25,6 +27,8 @@ public record EncomendaPublicaResposta(
         String produtoBase,
         Orcamento orcamento,
         boolean podeResponder,
+        boolean podePagarSinal,
+        PagamentoPublicoResposta pagamento,
         List<Etapa> historico,
         Instant criadoEm
 ) {

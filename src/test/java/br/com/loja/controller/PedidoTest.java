@@ -144,7 +144,8 @@ class PedidoTest extends TesteDeIntegracao {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.campos['cliente.nome']").value("Informe seu nome."))
                 .andExpect(jsonPath("$.campos['endereco.cep']").exists())
-                .andExpect(jsonPath("$.campos['endereco.uf']").exists());
+                .andExpect(jsonPath("$.campos['endereco.uf']").exists())
+                .andExpect(jsonPath("$.campos.metodoPagamento").value("Escolha Pix ou cartão."));
     }
 
     // ---------- CEP ----------
@@ -400,7 +401,7 @@ class PedidoTest extends TesteDeIntegracao {
                          "cliente": {"nome": "Ana Cliente", "email": "%s", "whatsapp": "(11) 91234-5678"},
                          "endereco": {"cep": "%s", "logradouro": "Rua das Flores", "numero": "100",
                                       "bairro": "Centro", "cidade": "Cidade Digitada", "uf": "RJ"},
-                         "freteOpcao": "me-1"%s}
+                         "freteOpcao": "me-1", "metodoPagamento": "PIX"%s}
                         """.formatted(itensJson, email, cep, extra)));
     }
 

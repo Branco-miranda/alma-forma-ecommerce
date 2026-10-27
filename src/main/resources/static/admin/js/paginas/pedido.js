@@ -1,15 +1,18 @@
 /**
- * Detalhe do pedido no painel: cliente, endereço, itens, valores, mudanças de status (só as
- * permitidas), rastreio, ajuste de frete (antes do pagamento) e histórico.
+ * Detalhe do pedido no painel: cliente, endereço, itens, valores, pagamentos no Mercado Pago (com
+ * alertas e registro de reembolso), mudanças de status (só as permitidas), rastreio, ajuste de frete
+ * (antes do pagamento) e histórico.
  */
 import {api} from '../api.js';
 import {montarLayout} from '../layout.js';
 import {el, substituir, carregando, caixaErro, alerta, cartao, badge, avisar, reais, dataHora, data, parametro} from '../dom.js';
 import {campo, entrada, entradaDecimal, entradaInteira, aoEnviar, texto, numeroDe, botaoAcao} from '../formulario.js';
 import {STATUS_PEDIDO, ACAO_STATUS_PEDIDO, DISPONIBILIDADE, etiqueta} from '../rotulos.js';
+import {cartaoCobrancas} from '../cobrancas.js';
 
 const CONFIRMAR = {
-    PAGO: 'Confirmar que o pagamento foi recebido? Itens sob encomenda entram na fila de produção.',
+    PAGO: 'Confirmar que o pagamento foi recebido fora do Mercado Pago? Itens sob encomenda entram na fila de produção '
+        + 'e a página de pagamento online em aberto é cancelada.',
     CANCELADO: 'Cancelar este pedido? O estoque reservado volta e não dá para desfazer.',
 };
 
@@ -44,7 +47,11 @@ function desenhar() {
     tela.titulo(`Pedido #${p.id}`, `${p.cliente.nome} · feito em ${dataHora(p.criadoEm)}`);
     substituir(tela.acoes, etiqueta(STATUS_PEDIDO, p.status));
     substituir(tela.conteudo, el('div', {class: 'row row-cards'},
-        el('div', {class: 'col-lg-8'}, el('div', {class: 'd-flex flex-column gap-3'}, cartaoItens(), cartaoEntrega())),
+        el('div', {class: 'col-lg-8'}, el('div', {class: 'd-flex flex-column gap-3'}, cartaoItens(),
+            cartaoCobrancas(p.cobrancas, async mensagem => {
+                await carregar();
+                avisar(mensagem);
+            }), cartaoEntrega())),
         el('div', {class: 'col-lg-4'}, el('div', {class: 'd-flex flex-column gap-3'},
             cartaoStatus(), cartaoCliente(), cartaoRastreio(), cartaoHistorico()))));
 }

@@ -30,7 +30,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * configurações padrão das migrações), para um teste não interferir no outro.
  *
  * <p>O Melhor Envio é o {@link MelhorEnvioSimulado}: um servidor HTTP local que volta à resposta
- * padrão (PAC R$ 25,00 em 7 dias; SEDEX R$ 41,90 em 3 dias) antes de cada teste.
+ * padrão (PAC R$ 25,00 em 7 dias; SEDEX R$ 41,90 em 3 dias) antes de cada teste. O Mercado Pago é o
+ * {@link MercadoPagoSimulado}: cria páginas de pagamento e devolve os pagamentos que cada teste cadastrar.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -55,10 +56,12 @@ public abstract class TesteDeIntegracao {
 
     /** Um só para a suíte inteira (o contexto do Spring também é um só). */
     protected static final MelhorEnvioSimulado MELHOR_ENVIO = MelhorEnvioSimulado.iniciar();
+    protected static final MercadoPagoSimulado MERCADO_PAGO = MercadoPagoSimulado.iniciar();
 
     @DynamicPropertySource
     static void apontarParaOSimulador(DynamicPropertyRegistry registro) {
         registro.add("loja.frete.melhor-envio.url-sandbox", MELHOR_ENVIO::url);
+        registro.add("loja.pagamentos.mercado-pago.url-api", MERCADO_PAGO::url);
     }
 
     @BeforeEach
@@ -72,10 +75,11 @@ public abstract class TesteDeIntegracao {
                        valor_hora_mao_de_obra = 20.00, percentual_falhas = 10.00, percentual_imposto = 6.00,
                        percentual_taxa = 5.00, margem_alvo = 30.00, percentual_sinal_padrao = 50.00,
                        preparo_pronta_entrega_dias = 1, expiracao_reserva_minutos = 30,
-                       frete_gratis_ativo = false, frete_gratis_acima = 200.00
+                       frete_gratis_ativo = false, frete_gratis_acima = 200.00, parcelas_maximas = 1
                  WHERE id = 1""");
         jdbcTemplate.update("UPDATE frete_reserva SET valor = 25.00, prazo_dias = 7");
         MELHOR_ENVIO.reiniciar();
+        MERCADO_PAGO.reiniciar();
         cacheDeCotacoes.limpar();
         // O limite por IP fica em memória; zera para um teste não esbarrar no limite de outro.
         limitadorPorIp.limpar();

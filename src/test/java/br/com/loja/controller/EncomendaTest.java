@@ -217,12 +217,14 @@ class EncomendaTest extends TesteDeIntegracao {
         mudarStatus(id, "EM_ANALISE").andExpect(status().isOk());
         putAdmin("/api/admin/encomendas/" + id + "/estimativa", estimativaJson(filamento));
         putAdmin("/api/admin/encomendas/" + id + "/orcamento", orcamentoJson("150.00", "40", 10));
+        // Aprovado o orçamento, a encomenda passa sozinha a aguardar o sinal (o cliente já pode pagar pelo link).
         mockMvc.perform(post("/api/encomendas/{token}/aprovar", token).with(csrf()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("APROVADA_PELO_CLIENTE"));
-        mudarStatus(id, "AGUARDANDO_SINAL").andExpect(status().isOk());
+                .andExpect(jsonPath("$.status").value("AGUARDANDO_SINAL"))
+                .andExpect(jsonPath("$.podePagarSinal").value(true))
+                .andExpect(jsonPath("$.historico[-2].status").value("APROVADA_PELO_CLIENTE"));
 
-        // Sinal pago: entra na fila (origem ENCOMENDA) e vai sozinho para NA_FILA.
+        // Sinal pago à mão pelo admin (ex.: Pix direto): entra na fila (origem ENCOMENDA) e vai sozinho para NA_FILA.
         mudarStatus(id, "SINAL_PAGO")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("NA_FILA"))
@@ -281,7 +283,6 @@ class EncomendaTest extends TesteDeIntegracao {
         long id = idDaUltimaEncomenda();
         putAdmin("/api/admin/encomendas/" + id + "/orcamento", orcamentoJson("80.00", null, 7));
         mockMvc.perform(post("/api/encomendas/{token}/aprovar", token).with(csrf())).andExpect(status().isOk());
-        mudarStatus(id, "AGUARDANDO_SINAL").andExpect(status().isOk());
         mudarStatus(id, "SINAL_PAGO").andExpect(status().isOk());
 
         mudarStatus(id, "CANCELADA").andExpect(status().isOk());

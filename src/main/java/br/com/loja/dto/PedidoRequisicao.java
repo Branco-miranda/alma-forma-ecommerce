@@ -1,5 +1,6 @@
 package br.com.loja.dto;
 
+import br.com.loja.model.MetodoPagamento;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -15,6 +16,7 @@ import java.util.List;
  * NÃO vêm daqui: o servidor calcula tudo.
  *
  * @param freteOpcao código da opção escolhida em POST /api/frete/cotar (ex.: "me-1"); o valor é recalculado
+ * @param metodoPagamento Pix ou cartão: a página de pagamento do gateway abre logo depois de criar o pedido
  * @param website    campo isca anti-robô (deve vir vazio)
  */
 public record PedidoRequisicao(
@@ -34,6 +36,9 @@ public record PedidoRequisicao(
         @NotBlank(message = "Escolha uma opção de frete.")
         @Size(max = 30, message = "Opção de frete inválida.")
         String freteOpcao,
+
+        @NotNull(message = "Escolha Pix ou cartão.")
+        MetodoPagamento metodoPagamento,
 
         String website
 ) {

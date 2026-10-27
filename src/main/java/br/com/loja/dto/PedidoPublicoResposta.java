@@ -13,6 +13,9 @@ import java.util.List;
  * Pedido como o cliente vê pelo link. O token pode ser repassado, então NÃO traz e-mail, WhatsApp,
  * rua e número, nem nada interno (reserva de estoque, quem mudou cada status). Do endereço, só
  * cidade e estado, para o cliente conferir o destino. Campos nulos são omitidos.
+ *
+ * @param podePagar true se os botões de pagar (Pix ou cartão) devem aparecer
+ * @param pagamento última tentativa de pagamento, enquanto o pedido aguarda pagamento
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PedidoPublicoResposta(
@@ -28,6 +31,8 @@ public record PedidoPublicoResposta(
         LocalDate dataEstimadaEntrega,
         Instant pagarAte,
         String codigoRastreio,
+        boolean podePagar,
+        PagamentoPublicoResposta pagamento,
         String cidade,
         String uf,
         List<Etapa> historico,

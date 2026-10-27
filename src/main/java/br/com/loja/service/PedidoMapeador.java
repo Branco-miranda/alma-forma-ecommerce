@@ -15,13 +15,20 @@ import org.springframework.stereotype.Component;
 @Component
 public class PedidoMapeador {
 
+    private final CobrancaMapeador cobrancaMapeador;
+
+    public PedidoMapeador(CobrancaMapeador cobrancaMapeador) {
+        this.cobrancaMapeador = cobrancaMapeador;
+    }
+
     public PedidoPublicoResposta paraPublico(Pedido p) {
         return new PedidoPublicoResposta(p.getStatus(),
                 p.getItens().stream().map(i -> new PedidoPublicoResposta.Item(i.getProdutoNome(), i.getVarianteNome(),
                         i.getQuantidade(), i.getPrecoUnitario(), i.getSubtotal(), i.getDisponibilidade())).toList(),
                 p.getSubtotal(), p.getFreteValor(), p.getFreteServico(), p.isFreteGratis(), p.getTotal(),
                 p.getPrazoProducaoDias(), p.getFretePrazoDias(),
-                p.getDataEstimadaEntrega(), p.getPagarAte(), p.getCodigoRastreio(), p.getEndereco().getCidade(),
+                p.getDataEstimadaEntrega(), p.getPagarAte(), p.getCodigoRastreio(), cobrancaMapeador.podePagarPedido(p),
+                cobrancaMapeador.publicoDoPedido(p), p.getEndereco().getCidade(),
                 p.getEndereco().getUf(),
                 p.getHistorico().stream().map(h -> new PedidoPublicoResposta.Etapa(h.getStatus(), h.getCriadoEm())).toList(),
                 p.getCriadoEm());
@@ -36,7 +43,7 @@ public class PedidoMapeador {
                         e.getBairro(), e.getCidade(), e.getUf()),
                 p.getItens().stream().map(PedidoMapeador::paraItemAdmin).toList(),
                 p.getSubtotal(), p.getFreteValor(), p.getFretePrazoDias(), frete(p), p.getPrazoProducaoDias(), p.getTotal(),
-                p.getDataEstimadaEntrega(), p.getPagarAte(), p.getCodigoRastreio(),
+                p.getDataEstimadaEntrega(), p.getPagarAte(), p.getCodigoRastreio(), cobrancaMapeador.doPedido(p),
                 p.getHistorico().stream().map(h -> new PedidoAdminResposta.Historico(h.getStatus(), h.getAutor(),
                         h.getObservacao(), h.getCriadoEm())).toList(),
                 p.getCriadoEm(), p.getAtualizadoEm());

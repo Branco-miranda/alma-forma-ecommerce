@@ -33,6 +33,7 @@ public record EncomendaAdminResposta(
         List<Imagem> imagens,
         Estimativa estimativa,
         Orcamento orcamento,
+        List<CobrancaAdminResposta> cobrancas,
         BigDecimal percentualSinalPadrao,
         List<Historico> historico,
         List<Nota> notas,

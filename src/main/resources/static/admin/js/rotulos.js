@@ -51,6 +51,18 @@ export const ACAO_STATUS_PEDIDO = {
     CANCELADO: 'Cancelar pedido',
 };
 
+export const STATUS_COBRANCA = {
+    PENDENTE: ['Pendente', 'yellow'],
+    EM_ANALISE: ['Em análise', 'azure'],
+    APROVADA: ['Aprovada', 'green'],
+    RECUSADA: ['Recusada', 'red'],
+    EXPIRADA: ['Expirada', 'secondary'],
+    CANCELADA: ['Cancelada', 'secondary'],
+    DIVERGENTE: ['Valor divergente', 'red'],
+    REEMBOLSADA: ['Reembolsada', 'purple'],
+    CONTESTADA: ['Contestada', 'orange'],
+};
+
 export const ETAPA_FUNIL = {
     PRODUTO_VISTO: 'Produto visto',
     CARRINHO_ADICIONADO: 'Adicionou ao carrinho',

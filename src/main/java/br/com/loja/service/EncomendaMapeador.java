@@ -25,10 +25,13 @@ public class EncomendaMapeador {
 
     private final CalculadoraDeCusto calculadora;
     private final ConfiguracaoService configuracaoService;
+    private final CobrancaMapeador cobrancaMapeador;
 
-    public EncomendaMapeador(CalculadoraDeCusto calculadora, ConfiguracaoService configuracaoService) {
+    public EncomendaMapeador(CalculadoraDeCusto calculadora, ConfiguracaoService configuracaoService,
+                             CobrancaMapeador cobrancaMapeador) {
         this.calculadora = calculadora;
         this.configuracaoService = configuracaoService;
+        this.cobrancaMapeador = cobrancaMapeador;
     }
 
     public EncomendaPublicaResposta paraPublico(Encomenda e, LocalDate hoje) {
@@ -42,7 +45,7 @@ public class EncomendaMapeador {
         String produtoBase = e.getProdutoBase() == null ? null : e.getProdutoBase().getNome();
         return new EncomendaPublicaResposta(e.getStatus(), e.getDescricao(), e.getPersonalizacao(),
                 e.getCorDesejada(), e.getMedidasAproximadas(), produtoBase, orcamento, podeResponder(e, hoje),
-                historico, e.getCriadoEm());
+                cobrancaMapeador.podePagarSinal(e), cobrancaMapeador.publicoDaEncomenda(e), historico, e.getCriadoEm());
     }
 
     public EncomendaAdminResposta paraAdmin(Encomenda e, LocalDate hoje) {
@@ -78,7 +81,8 @@ public class EncomendaMapeador {
                 e.getStatus().proximosPermitidos(),
                 new EncomendaAdminResposta.Cliente(e.getClienteNome(), e.getClienteEmail(), e.getClienteWhatsapp()),
                 produtoBase, variantes, e.getDescricao(), e.getPersonalizacao(), e.getCorDesejada(),
-                e.getMedidasAproximadas(), imagens, estimativa, orcamento, configuracao.getPercentualSinalPadrao(),
+                e.getMedidasAproximadas(), imagens, estimativa, orcamento, cobrancaMapeador.daEncomenda(e),
+                configuracao.getPercentualSinalPadrao(),
                 e.getHistorico().stream()
                         .map(h -> new EncomendaAdminResposta.Historico(h.getStatus(), h.getAutor(), h.getObservacao(),
                                 h.getCriadoEm()))

@@ -1,8 +1,9 @@
 /**
  * Checkout como convidado: só os campos necessários para entregar. O CEP preenche cidade e estado
  * e traz as opções de frete (consultas feitas pelo servidor). Preço, frete, total e prazo vêm sempre
- * do servidor; o navegador manda só SKU, quantidade, contato, endereço e o CÓDIGO do frete escolhido
- * (o valor é recalculado ao criar o pedido).
+ * do servidor; o navegador manda só SKU, quantidade, contato, endereço, o CÓDIGO do frete escolhido
+ * (o valor é recalculado ao criar o pedido) e se vai pagar com Pix ou cartão. O pagamento em si é
+ * feito na página do Mercado Pago, a partir da página do pedido.
  */
 import {api, registrarFunil} from '../api.js';
 import {montarLayout} from '../layout.js';
@@ -20,6 +21,7 @@ let resumoAtual = null;
 let cotacao = null;
 let freteEscolhido = null;
 let cepCotado = '';
+let dicaPagamentoEl;
 
 async function iniciar() {
     const nomeLoja = await montarLayout('carrinho');
@@ -58,6 +60,7 @@ async function atualizarResumo() {
     try {
         resumoAtual = await api.post('/api/checkout/resumo', {itens: lerCarrinho()});
         desenharResumo();
+        desenharDicaPagamento();
         return resumoAtual;
     } catch (erro) {
         substituir(resumoEl, aviso(erro.message, 'erro'));
@@ -98,6 +101,27 @@ function desenharResumo() {
             el('a', {href: '/carrinho.html', texto: 'Revise o carrinho'}), ' antes de finalizar.') : null);
 }
 
+function opcaoPagamento(valor, titulo, detalhe, marcado) {
+    return el('label', {class: 'opcao-frete'},
+        el('input', {type: 'radio', name: 'metodoPagamento', value: valor, checked: marcado}),
+        el('span', {class: 'descricao-frete'}, el('strong', {texto: titulo}), el('br'), el('span', {class: 'suave', texto: detalhe})));
+}
+
+/** Parcelas e se o pagamento é online dependem das Configurações (vêm do resumo). */
+function desenharDicaPagamento() {
+    if (!dicaPagamentoEl) {
+        return;
+    }
+    const r = resumoAtual;
+    if (r && !r.pagamentoOnline) {
+        dicaPagamentoEl.textContent = 'O pagamento online está fora do ar no momento: depois do pedido, '
+            + 'enviamos os dados para pagamento pelo WhatsApp ou e-mail.';
+        return;
+    }
+    const parcelas = r && r.parcelasMaximas > 1 ? ` No crédito, em até ${r.parcelasMaximas}x.` : '';
+    dicaPagamentoEl.textContent = 'Você paga na página segura do Mercado Pago; os dados do cartão nunca passam pela loja.' + parcelas;
+}
+
 function linha(rotulo, valor) {
     return el('div', {class: 'linha-resumo'}, el('span', {class: 'suave', texto: rotulo}), el('span', {texto: valor}));
 }
@@ -111,6 +135,8 @@ function formulario() {
         el('option', {value: '', texto: 'Escolha'}), UFS.map(sigla => el('option', {value: sigla, texto: sigla})));
     const erroGeral = el('div');
     freteEl = el('div', {}, el('p', {class: 'dica', texto: 'Digite o CEP para ver as opções de frete.'}));
+    dicaPagamentoEl = el('p', {class: 'dica suave'});
+    desenharDicaPagamento();
 
     const form = el('form', {class: 'formulario', novalidate: true},
         el('fieldset', {class: 'cartao'},
@@ -119,7 +145,7 @@ function formulario() {
             campo('E-mail', entrada('cliente.email', {type: 'email', required: true, maxlength: 254, autocomplete: 'email'}),
                 'Para enviarmos a confirmação.'),
             campo('WhatsApp', entrada('cliente.whatsapp', {type: 'tel', required: true, maxlength: 20, autocomplete: 'tel',
-                pattern: '[0-9+\\(\\)\\s\\-]{10,20}', placeholder: '(11) 91234-5678'}), 'Com DDD. É por aqui que combinamos o pagamento.')),
+                pattern: '[0-9+\\(\\)\\s\\-]{10,20}', placeholder: '(11) 91234-5678'}), 'Com DDD. Para falarmos sobre o pedido, se precisar.')),
         el('fieldset', {class: 'cartao'},
             el('legend', {class: 'rotulo', texto: 'Endereço de entrega'}),
             campo('CEP', cep), statusCep,
@@ -132,12 +158,19 @@ function formulario() {
         el('fieldset', {class: 'cartao'},
             el('legend', {class: 'rotulo', texto: 'Frete'}),
             freteEl),
+        el('fieldset', {class: 'cartao'},
+            el('legend', {class: 'rotulo', texto: 'Pagamento'}),
+            el('div', {class: 'opcoes-frete'},
+                opcaoPagamento('PIX', 'Pix', 'Aprovação na hora.', true),
+                opcaoPagamento('CARTAO', 'Cartão de crédito ou débito', 'Digitado na página segura do Mercado Pago.', false)),
+            dicaPagamentoEl),
         el('div', {class: 'campo-isca', 'aria-hidden': 'true'},
             el('label', {for: 'website', texto: 'Deixe este campo vazio'}),
             el('input', {id: 'website', name: 'website', type: 'text', tabindex: '-1', autocomplete: 'off'})),
         erroGeral,
         el('button', {class: 'botao botao-comprar botao-largo', type: 'submit', texto: 'Finalizar pedido'}),
-        el('p', {class: 'dica suave', texto: 'Ao finalizar, reservamos as peças de pronta entrega por um tempo. Os dados para pagamento chegam por WhatsApp ou e-mail.'}));
+        el('p', {class: 'dica suave', texto: 'Ao finalizar, reservamos as peças de pronta entrega por um tempo e mostramos '
+            + 'o link do seu pedido, com o botão para pagar.'}));
 
     validarAoDigitar(form);
     ligarCep(form, cep, statusCep);
@@ -167,6 +200,7 @@ function formulario() {
                     cidade: v('endereco.cidade'), uf: v('endereco.uf'),
                 },
                 freteOpcao: freteEscolhido,
+                metodoPagamento: form.elements.metodoPagamento.value,
                 website: form.elements.website.value,
             });
             limparCarrinho();
