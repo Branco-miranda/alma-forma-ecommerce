@@ -23,11 +23,12 @@ public class ProdutoPublicoController {
         this.produtoService = produtoService;
     }
 
-    /** Ex.: GET /api/produtos?pagina=0&tamanho=20 (página começa em 0; tamanho máximo 100). */
+    /** Ex.: GET /api/produtos?busca=vaso&pagina=0&tamanho=20 (página começa em 0; tamanho máximo 100). */
     @GetMapping
-    public PaginaResposta<ProdutoResumoPublicoResposta> listar(@RequestParam(defaultValue = "0") int pagina,
+    public PaginaResposta<ProdutoResumoPublicoResposta> listar(@RequestParam(required = false) String busca,
+                                                               @RequestParam(defaultValue = "0") int pagina,
                                                                @RequestParam(defaultValue = "20") int tamanho) {
-        return produtoService.listarPublicados(pagina, tamanho);
+        return produtoService.listarPublicados(busca, pagina, tamanho);
     }
 
     @GetMapping("/{slug}")

@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Size;
  * imagens de referência vêm à parte, no campo "imagens".
  *
  * @param produtoBaseId opcional: produto PUBLICADO do catálogo usado como ponto de partida
+ * @param produtoBaseSlug opcional: o mesmo, pelo slug (vale o ID se vierem os dois)
  * @param website       campo isca anti-robô: fica escondido no formulário, então pessoas o deixam
  *                      vazio; robôs que preenchem todos os campos se denunciam
  */
@@ -29,6 +30,10 @@ public record EncomendaRequisicao(
         String whatsapp,
 
         Long produtoBaseId,
+
+        // Alternativa ao ID, usada pela vitrine (que só conhece o slug dos produtos).
+        @Size(max = 200, message = "Produto inválido.")
+        String produtoBaseSlug,
 
         @NotBlank(message = "Descreva o que você quer.")
         @Size(max = 5000, message = "A descrição deve ter no máximo 5000 caracteres.")

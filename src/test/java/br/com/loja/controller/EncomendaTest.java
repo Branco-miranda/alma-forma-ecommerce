@@ -316,6 +316,23 @@ class EncomendaTest extends TesteDeIntegracao {
     }
 
     @Test
+    void vitrineInformaOProdutoBasePeloSlug() throws Exception {
+        long produto = criarProduto("Vaso canelado", "44.90");
+        criarVariante(produto, "Terracota", "VASO-TC");
+        publicar(produto);
+
+        mockMvc.perform(formulario("ana@exemplo.com").param("produtoBaseSlug", "vaso-canelado"))
+                .andExpect(status().isCreated());
+        mockMvc.perform(get("/api/admin/encomendas/{id}", idDaUltimaEncomenda()).with(ADMIN))
+                .andExpect(jsonPath("$.produtoBase.nome").value("Vaso canelado"))
+                .andExpect(jsonPath("$.linkAcompanhamento", containsString("/acompanhar.html?token=")));
+
+        mockMvc.perform(formulario("bia@exemplo.com").param("produtoBaseSlug", "nao-existe"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.produtoBaseSlug").value("Produto não encontrado no catálogo."));
+    }
+
+    @Test
     void produtoBaseMostraCustoDasVariantesAoAdmin() throws Exception {
         long produto = criarProduto("Plaquinha de pet", "24.90");
         criarVariante(produto, "Branco", "PLACA-BR");

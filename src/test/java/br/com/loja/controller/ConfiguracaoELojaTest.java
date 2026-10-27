@@ -52,10 +52,15 @@ class ConfiguracaoELojaTest extends TesteDeIntegracao {
     }
 
     @Test
-    void raizLevaAoPainelEnquantoAVitrineNaoExiste() throws Exception {
+    void raizAbreAVitrine() throws Exception {
+        // A vitrine ocupa a raiz: o Spring entrega static/index.html (o redirecionamento provisório para o painel saiu).
         mockMvc.perform(get("/"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(header().string("Location", "/admin/index.html"));
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl("index.html"));
+        for (String pagina : new String[]{"/index.html", "/produtos.html", "/produto.html", "/carrinho.html",
+                "/encomenda.html", "/acompanhar.html"}) {
+            mockMvc.perform(get(pagina)).andExpect(status().isOk());
+        }
     }
 
     @Test

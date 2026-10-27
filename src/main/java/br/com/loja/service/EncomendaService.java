@@ -131,11 +131,14 @@ public class EncomendaService {
         }
 
         Produto produtoBase = null;
+        // Só produtos publicados: rascunhos não podem ter a existência revelada.
         if (r.produtoBaseId() != null) {
-            // Só produtos publicados: rascunhos não podem ter a existência revelada.
             produtoBase = produtoRepository.findById(r.produtoBaseId())
                     .filter(p -> p.getStatus() == StatusProduto.PUBLICADO)
                     .orElseThrow(() -> new CampoInvalidoException("produtoBaseId", "Produto não encontrado no catálogo."));
+        } else if (ProdutoService.limpar(r.produtoBaseSlug()) != null) {
+            produtoBase = produtoRepository.findBySlugAndStatus(r.produtoBaseSlug().trim(), StatusProduto.PUBLICADO)
+                    .orElseThrow(() -> new CampoInvalidoException("produtoBaseSlug", "Produto não encontrado no catálogo."));
         }
 
         // Valida todas as imagens antes de gravar qualquer coisa.

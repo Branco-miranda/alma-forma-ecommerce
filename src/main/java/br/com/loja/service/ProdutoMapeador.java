@@ -95,7 +95,8 @@ public class ProdutoMapeador {
 
     public ProdutoResumoPublicoResposta paraResumoPublico(Produto produto) {
         return new ProdutoResumoPublicoResposta(produto.getSlug(), produto.getNome(), produto.getPrecoVenda(),
-                produto.getDisponibilidade(), prazoPublico(produto), urlImagemPrincipal(produto));
+                produto.getDisponibilidade(), prazoPublico(produto), urlImagemPrincipal(produto),
+                produto.getVariantes().stream().map(Variante::getNome).toList());
     }
 
     private VarianteResposta paraVarianteAdmin(Produto produto, Variante variante, Configuracao configuracao) {

@@ -131,11 +131,19 @@ public class ProdutoService {
 
     // ===================== Público (vitrine) =====================
 
-    /** Só produtos PUBLICADOS, dos mais recentes para os mais antigos. */
+    /**
+     * Só produtos PUBLICADOS, dos mais recentes para os mais antigos.
+     *
+     * @param busca opcional: procura no nome (e também no slug e no SKU), sem diferenciar maiúsculas
+     */
     @Transactional(readOnly = true)
-    public PaginaResposta<ProdutoResumoPublicoResposta> listarPublicados(int pagina, int tamanho) {
-        return PaginaResposta.de(repository.findByStatus(StatusProduto.PUBLICADO, paginacao(pagina, tamanho))
-                .map(mapeador::paraResumoPublico));
+    public PaginaResposta<ProdutoResumoPublicoResposta> listarPublicados(String busca, int pagina, int tamanho) {
+        Pageable pageable = paginacao(pagina, tamanho);
+        String termo = limpar(busca);
+        Page<Produto> produtos = termo == null
+                ? repository.findByStatus(StatusProduto.PUBLICADO, pageable)
+                : repository.buscarPorStatus(StatusProduto.PUBLICADO, "%" + escaparLike(termo.toLowerCase(Locale.ROOT)) + "%", pageable);
+        return PaginaResposta.de(produtos.map(mapeador::paraResumoPublico));
     }
 
     /** Rascunho responde 404, igual a um slug inexistente: o público nem sabe que ele existe. */

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="Foto em breve">
+  <rect width="600" height="600" fill="#efe7dc"/>
+  <g fill="none" stroke="#c9bba9" stroke-width="10" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M300 170 L410 232 L410 368 L300 430 L190 368 L190 232 Z"/>
+    <path d="M300 300 L410 232"/>
+    <path d="M300 300 L300 430"/>
+    <path d="M300 300 L190 232"/>
+  </g>
+  <text x="300" y="500" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+        font-size="30" fill="#8a7d72">Foto em breve</text>
+</svg>

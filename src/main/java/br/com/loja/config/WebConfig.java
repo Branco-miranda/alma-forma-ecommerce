@@ -28,9 +28,6 @@ public class WebConfig implements WebMvcConfigurer {
     /** /admin e /admin/ abrem o painel (os arquivos ficam em static/admin/). */
     @Override
     public void addViewControllers(ViewControllerRegistry registry) {
-        // PROVISÓRIO: enquanto a vitrine não existe, a raiz do site leva ao painel.
-        // Remover esta linha quando a vitrine for criada (ela vai ocupar a raiz).
-        registry.addRedirectViewController("/", "/admin/index.html");
         registry.addRedirectViewController("/admin", "/admin/index.html");
         registry.addRedirectViewController("/admin/", "/admin/index.html");
     }

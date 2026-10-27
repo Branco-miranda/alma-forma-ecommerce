@@ -45,6 +45,21 @@ class VitrinePublicaTest extends TesteDeIntegracao {
     }
 
     @Test
+    void buscaPublicaPorNomeSoMostraPublicados() throws Exception {
+        long vaso = criarProduto("Vaso canelado", "44.90");
+        criarVariante(vaso, "Terracota", "VASO-TC");
+        publicar(vaso);
+        criarProduto("Vaso em rascunho", "10.00");
+
+        mockMvc.perform(get("/api/produtos").param("busca", "VASO"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElementos").value(1))
+                .andExpect(jsonPath("$.conteudo[0].nome").value("Vaso canelado"));
+        mockMvc.perform(get("/api/produtos").param("busca", "abajur"))
+                .andExpect(jsonPath("$.totalElementos").value(0));
+    }
+
+    @Test
     void emEstoqueMostraSoDisponivelOuEsgotadoSemQuantidade() throws Exception {
         long filamento = criarFilamento("PLA Branco", "100.00", "1000");
         long produto = criarProduto("Vaso canelado", "44.90");

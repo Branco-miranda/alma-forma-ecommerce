@@ -73,7 +73,8 @@ public class EncomendaMapeador {
                         o.isVencidoEm(hoje)))
                 .orElse(null);
 
-        return new EncomendaAdminResposta(e.getId(), e.getToken(), "/api/encomendas/" + e.getToken(), e.getStatus(),
+        // Página de acompanhamento da vitrine (o token vai na URL; a página não manda Referer para fora).
+        return new EncomendaAdminResposta(e.getId(), e.getToken(), "/acompanhar.html?token=" + e.getToken(), e.getStatus(),
                 e.getStatus().proximosPermitidos(),
                 new EncomendaAdminResposta.Cliente(e.getClienteNome(), e.getClienteEmail(), e.getClienteWhatsapp()),
                 produtoBase, variantes, e.getDescricao(), e.getPersonalizacao(), e.getCorDesejada(),

@@ -9,7 +9,8 @@ AMS: uma cor por peça; produtos coloridos são montados com peças encaixadas).
 - **Etapa 2B:** encomendas personalizadas (pedidos fora do catálogo ou com personalização que muda
   o preço), com orçamento, aprovação pelo cliente e acompanhamento por link.
 - **Etapa 3A:** painel administrativo em HTML/CSS/JS puro (`/admin/`).
-- A vitrine (telas da loja) ainda não foi feita.
+- **Etapa 3B:** vitrine pública em HTML/CSS/JS puro (raiz do site): inicial, produtos, produto,
+  carrinho, encomenda personalizada e acompanhamento. O checkout (pagamento) vem na etapa 4.
 
 ## Pré-requisitos
 
@@ -128,9 +129,7 @@ Antes de cada teste, o banco é limpo e as configurações voltam aos valores da
 Com a aplicação rodando, abra **http://localhost:8080/admin/** e entre com `ADMIN_EMAIL` e
 `ADMIN_SENHA` do `.env`.
 
-> Provisório: enquanto a vitrine não existe, abrir só **http://localhost:8080** também leva ao
-> painel (redirecionamento em `WebConfig`). Quando a vitrine for criada, ela passa a ocupar a raiz
-> e esse redirecionamento sai.
+A raiz do site (**http://localhost:8080**) é a vitrine; o painel fica sempre em `/admin/`.
 
 | Tela | O que faz |
 |------|-----------|
@@ -205,6 +204,81 @@ celular, ou o próprio celular na mesma rede).
 15. **Segurança:** em qualquer tela, F12 → Console. Não deve haver erros de CSP nem de script
     (os 401 da primeira visita ao login são esperados).
 
+## Vitrine (loja pública)
+
+Com a aplicação rodando, abra **http://localhost:8080**. Para ter produtos aparecendo, publique-os
+no painel (os do perfil `dev` começam em rascunho).
+
+| Página | O que faz |
+|--------|-----------|
+| `/` (inicial) | Faixa de avisos, banner com chamadas ("Ver catálogo", "Personalize sua peça") e selos de confiança, novidades e chamada para encomenda |
+| `/produtos.html` | Catálogo com **busca por nome** e paginação. Cada card mostra foto, nome, preço, disponibilidade e cores |
+| `/produto.html?slug=…` | Galeria, **escolha da cor** (cores esgotadas ficam desabilitadas), preço, disponibilidade (**"Pronta entrega"** ou **"Sob encomenda · produzido em até N dias"**), quantidade e botão **Comprar**. Tem também o aviso sobre as linhas da impressão 3D e o link "Pedir encomenda personalizada" |
+| `/carrinho.html` | Itens com preço e disponibilidade **conferidos pelo servidor**, + e −, remover e total. O fechamento do pedido vem na etapa 4 |
+| `/encomenda.html` | Formulário de encomenda personalizada, com até 3 imagens e campo isca. Vindo de um produto (`?produto=slug`), já leva o produto como base |
+| `/acompanhar.html?token=…` | Situação, orçamento, botões **Aprovar** e **Recusar**, e histórico. Sem token, pede o link ou o código |
+
+**Como foi feito:**
+
+- **Visual:** limpo, tons neutros e terrosos (areia, marrom e terracota) e fonte do sistema (sem
+  baixar fontes). Uma **única cor de destaque** (terracota escura `#9a3f22`) aparece **só no botão
+  Comprar**, com texto branco: contraste de **6,8:1** (o mínimo exigido é 4,5:1). Todos os outros
+  botões são neutros. O CSS é próprio (`static/css/loja.css`), sem framework, e começa pelo celular.
+- **Carrinho:** fica no navegador (`localStorage`) e guarda **só o SKU e a quantidade**. Preço,
+  nome, disponibilidade e total vêm sempre de `POST /api/carrinho/conferir`, então alterar o
+  carrinho no navegador não muda nada. O estoque exato nunca aparece: acima do que existe pronto,
+  o aviso é só *"Não temos essa quantidade a pronta entrega"*. Se o navegador bloquear o
+  `localStorage` (janela anônima, por exemplo), o carrinho funciona enquanto a página está aberta.
+- **Imagens:** sem foto, aparece o placeholder `static/img/placeholder-produto.svg`. As imagens
+  usam carregamento lento (`loading="lazy"`), menos a primeira de cada página, e têm largura e
+  altura definidas, para a página não "pular" enquanto carregam.
+- **Acessibilidade básica:**
+  - link "Pular para o conteúdo";
+  - HTML semântico (`header`, `nav`, `main`, `footer`, `article`, `fieldset`/`legend` nas cores);
+  - um `h1` por página;
+  - rótulos em todos os campos e `alt` em todas as imagens;
+  - foco visível;
+  - avisos de "adicionado" e de erro anunciados a leitores de tela;
+  - o foco do teclado volta ao mesmo botão quando o carrinho é atualizado;
+  - áreas de toque de 44 px.
+- **Metadados:** cada página tem `title` e `meta description`. O nome da loja vem de
+  `GET /api/loja`, e a página do produto troca título e descrição pelos do produto.
+  Carrinho e acompanhamento estão marcados como `noindex`.
+- **Token do acompanhamento:** a página de acompanhamento usa `referrer: no-referrer`, para o token
+  da URL não ser enviado a outros sites.
+- **Segurança:** a mesma CSP do painel vale aqui (só scripts e estilos do próprio site), sem
+  `innerHTML` em nenhum lugar, e os links passam por `urlSegura`.
+
+> ⚠️ **Textos provisórios para você revisar antes de abrir a loja:** faixa de avisos, banner,
+> selos, perguntas frequentes e "Envio e cuidados" (em `static/js/loja/layout.js` e
+> `paginas/inicio.js`). Evitei promessas que o sistema ainda não cumpre: não há "frete para todo o
+> Brasil" nem "biodegradável", nem links de redes sociais (falta o endereço delas).
+
+## Roteiro manual de verificação da vitrine
+
+Publique alguns produtos no painel antes (pelo menos um em estoque com peças prontas, um com uma
+cor esgotada e um sob encomenda). Faça no celular (ou com F12 → modo celular) e no computador.
+
+1. **Inicial:** banner, selos e novidades aparecem. Sem produtos publicados, aparece *"Os
+   primeiros produtos chegam em breve"*.
+2. **Busca:** digite parte do nome de um produto na busca do topo. Só os publicados aparecem.
+3. **Produto em estoque:** a cor esgotada aparece riscada e não pode ser escolhida. Escolha outra,
+   quantidade 2, **Comprar**. Aparece *"Adicionado ao carrinho"*, e o contador do topo muda.
+4. **Produto sob encomenda:** aparece *"Sob encomenda · produzido em até N dias"*, e todas as cores
+   podem ser escolhidas.
+5. **Carrinho:** os preços batem com os do painel. Aumente a quantidade de um item em estoque além
+   do que há pronto: aparece o aviso, e o item sai do total. Teste + e − só com o teclado (Tab e
+   Enter): o foco continua no botão.
+6. **Preço adulterado:** F12 → Application → Local Storage → mude a quantidade ou coloque um
+   `precoUnitario` qualquer em `almaforma.carrinho.v1` e recarregue. O preço continua o do servidor.
+7. **Encomenda:** abra "Pedir encomenda personalizada" num produto. A página mostra o produto como
+   base. Envie vazio (os campos ficam marcados), depois preencha e envie. Guarde o link.
+8. **Acompanhamento:** abra o link e veja *"Recebida"*. No painel, orce a encomenda. Recarregue:
+   aparecem o orçamento e os botões. Aprove e confira que a situação muda.
+9. **Teclado e celular:** navegue só com Tab. O primeiro Tab mostra *"Pular para o conteúdo"*.
+   Nenhuma página deve rolar para os lados no celular.
+10. **Console (F12):** sem erros de script nem de CSP.
+
 ## Endpoints
 
 ### Públicos (sem login)
@@ -213,7 +287,8 @@ celular, ou o próprio celular na mesma rede).
 |--------|-------------------------------------|-----------|
 | GET    | `/api/saude`                        | 200 `{"status":"ok"}` |
 | GET    | `/api/loja`                         | `{"nome": "Alma Forma"}` (vem de `LOJA_NOME`) |
-| GET    | `/api/produtos?pagina=0&tamanho=20` | Só `PUBLICADO`, mais recentes primeiro; tamanho máximo 100 |
+| GET    | `/api/produtos?busca=&pagina=0&tamanho=20` | Só `PUBLICADO`, mais recentes primeiro; `busca` procura no nome (e no slug/SKU); tamanho máximo 100 |
+| POST   | `/api/carrinho/conferir`            | `{"itens": [{"sku", "quantidade"}]}` → preço, disponibilidade e total do banco (exige CSRF) |
 | GET    | `/api/produtos/{slug}`              | Detalhe com variantes; rascunho ou inexistente → 404 |
 | GET    | `/api/auth/csrf`                    | `{cabecalho, token}` do token CSRF |
 | POST   | `/api/auth/login`                   | Corpo `{"email","senha"}`; 200 ou 401 (exige CSRF) |
@@ -313,7 +388,7 @@ Para pedidos **fora do catálogo** ou com **personalização que muda o preço**
 `SOB_ENCOMENDA` com preço fixo seguirão o fluxo normal de pedidos (etapa futura).
 
 **Formulário público** (`POST /api/encomendas`, `multipart/form-data`): `nome`, `email`,
-`whatsapp`, `descricao` (obrigatórios); `produtoBaseId` (produto **publicado**), `personalizacao`,
+`whatsapp`, `descricao` (obrigatórios); `produtoBaseId` ou `produtoBaseSlug` (produto **publicado**), `personalizacao`,
 `corDesejada`, `medidasAproximadas` (opcionais); até **3 imagens** no campo `imagens` (JPEG, PNG ou
 WEBP conferidos pelo conteúdo, até 5 MB cada); e o campo isca `website`, que deve ficar **escondido
 e vazio** no HTML. A resposta traz o `token` do link de acompanhamento.
@@ -437,7 +512,8 @@ src/main/java/br/com/loja/
 src/main/resources/
 ├── application.properties
 ├── db/migration/      # Migrações Flyway (V1, V2, V3...) — nunca edite uma já aplicada
-└── static/admin/      # Painel administrativo (HTML, CSS, JS em módulos, Tabler em vendor/)
+└── static/            # Vitrine: páginas HTML, css/loja.css, img/ e js/loja/ (módulos)
+    └── admin/         # Painel administrativo (HTML, CSS, JS em módulos, Tabler em vendor/)
 ```
 
 ## Decisões importantes
@@ -528,6 +604,24 @@ src/main/resources/
 - **Confirmações com `window.confirm`** antes de excluir, cancelar, recusar e marcar sinal pago.
 - **Produção lista até 100 produtos** nos seletores de variante. Basta para o catálogo atual;
   se crescer, troque por busca.
+
+### Etapa 3B (vitrine)
+
+- **Visual neutro e terroso**, escolhido por você quando perguntei sobre o conflito com a direção
+  anterior (preto e roxo). As referências continuam em `referencias/`.
+- **Da estrutura de referência, só o que não precisa de back-end novo:** faixa de avisos, selos,
+  aviso sobre as linhas da impressão, rodapé com perguntas frequentes e cuidados com calor.
+  Categorias por nicho, tamanhos, foto por cor e avaliações ficam para depois.
+- **Conferência do carrinho no servidor** (`POST /api/carrinho/conferir`): não grava nada; só lê o
+  banco. Mesma resposta para SKU inexistente e produto em rascunho, para não revelar o que não
+  está à venda.
+- **Produto em estoque com estoque zero não pode ser comprado** (cor desabilitada e item
+  indisponível no carrinho). Sob encomenda pode sempre, com o prazo informado.
+- **Cards mostram as cores** (só os nomes das variantes, sem estoque), como pedia a referência.
+- **A encomenda aceita o produto base pelo slug**, porque a vitrine não conhece IDs.
+- **O link de acompanhamento** que o painel mostra agora aponta para `/acompanhar.html?token=…`.
+- **Saiu o redirecionamento provisório** da raiz para o painel: a raiz agora é a vitrine.
+- **CSS próprio, sem framework** (o Tabler fica só no painel), para a vitrine ficar leve.
 
 ### Dependências e por que cada uma existe
 
