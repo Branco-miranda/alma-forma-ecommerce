@@ -1,0 +1,222 @@
+/*
+ * Estilos próprios do painel Alma Forma, por cima do Tabler.
+ * Organização inspirada em painéis de loja (menu lateral claro, busca no topo, cartões),
+ * com visual e componentes próprios.
+ */
+
+:root {
+    --af-fundo: #f4f3f1;
+    --af-lateral: #ebe9e6;
+    --af-lateral-ativo: #ffffff;
+    --af-texto-suave: #6b6966;
+    --af-destaque: #3d6b5a;
+}
+
+body {
+    background: var(--af-fundo);
+}
+
+/* ---------- Menu lateral ---------- */
+
+.af-lateral.navbar-vertical {
+    background: var(--af-lateral);
+    border-right: 1px solid rgba(0, 0, 0, .06);
+}
+
+.af-marca {
+    font-weight: 700;
+    font-size: 1.15rem;
+    letter-spacing: .01em;
+    color: #1d1d1b;
+    text-decoration: none;
+}
+
+.af-marca:hover {
+    color: var(--af-destaque);
+    text-decoration: none;
+}
+
+.af-lateral .nav-link {
+    border-radius: 8px;
+    margin: 1px 8px;
+    color: #303030;
+}
+
+.af-lateral .nav-link.active,
+.af-lateral .nav-link:hover {
+    background: var(--af-lateral-ativo);
+    color: #1d1d1b;
+}
+
+.af-lateral .nav-link.active {
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .06);
+}
+
+.af-icone {
+    width: 18px;
+    height: 18px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* ---------- Topo ---------- */
+
+.af-topo {
+    background: #fff;
+    border-bottom: 1px solid rgba(0, 0, 0, .06);
+}
+
+.af-busca {
+    max-width: 480px;
+    width: 100%;
+}
+
+/* ---------- Conteúdo ---------- */
+
+/* Itens flexíveis com texto longo não podem alargar a página (evita rolagem horizontal). */
+.page-wrapper,
+.card,
+.list-group-item .flex-fill {
+    min-width: 0;
+}
+
+.card-actions {
+    flex-wrap: wrap;
+}
+
+/* Coluna de texto longo numa tabela: ocupa o espaço que sobra e corta com "…". */
+.af-coluna-texto {
+    max-width: 0;
+    width: 100%;
+}
+
+/* As abas rolam na horizontal; sem barra vertical sobrando. */
+.af-abas {
+    overflow-y: hidden;
+}
+
+.af-subtitulo {
+    color: var(--af-texto-suave);
+    font-size: .875rem;
+}
+
+.af-numero-grande {
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.af-miniatura {
+    width: 44px;
+    height: 44px;
+    object-fit: cover;
+    border-radius: 6px;
+    background: #eee;
+}
+
+.af-miniatura-vazia {
+    width: 44px;
+    height: 44px;
+    border-radius: 6px;
+    background: #e9e7e3;
+    display: inline-block;
+}
+
+.af-imagem-grade {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+}
+
+.af-imagem-grade img {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    border-radius: 8px;
+    background: #eee;
+}
+
+.af-linha-clicavel {
+    cursor: pointer;
+}
+
+.af-linha-clicavel:hover {
+    background: rgba(0, 0, 0, .02);
+}
+
+.af-carregando {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    color: var(--af-texto-suave);
+    padding: 1rem 0;
+}
+
+.af-vazio {
+    color: var(--af-texto-suave);
+    text-align: center;
+    padding: 1.5rem .5rem;
+}
+
+.af-margem {
+    font-variant-numeric: tabular-nums;
+}
+
+.af-tabular {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.af-quebra {
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+/* Abas próprias do formulário de produto: rolam na horizontal no celular. */
+.af-abas {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.af-abas .nav-link {
+    white-space: nowrap;
+}
+
+/* ---------- Aviso flutuante (toast) ---------- */
+
+.af-toast {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 2000;
+    max-width: calc(100vw - 32px);
+    padding: .75rem 1rem;
+    border-radius: 8px;
+    background: #1d1d1b;
+    color: #fff;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .2);
+}
+
+/* ---------- Login ---------- */
+
+.af-login {
+    min-height: 100vh;
+    background: var(--af-fundo);
+}
+
+/* ---------- Celular ---------- */
+
+@media (max-width: 575.98px) {
+    .page-header .btn {
+        padding: .375rem .625rem;
+    }
+
+    .af-numero-grande {
+        font-size: 1.4rem;
+    }
+}

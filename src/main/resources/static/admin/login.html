@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Entrar · Alma Forma</title>
+    <link rel="stylesheet" href="vendor/tabler-1.6.1/tabler.min.css">
+    <link rel="stylesheet" href="css/admin.css">
+    <script type="module" src="js/paginas/login.js"></script>
+</head>
+<body>
+<div class="page page-center af-login">
+    <div class="container container-tight py-4">
+        <div class="text-center mb-4">
+            <h1 class="af-marca" id="nome-loja">Alma Forma</h1>
+            <div class="af-subtitulo">Painel administrativo</div>
+        </div>
+        <div class="card card-md">
+            <div class="card-body">
+                <h2 class="h2 text-center mb-4">Entrar</h2>
+                <form id="form-login" autocomplete="on">
+                    <div class="mb-3">
+                        <label class="form-label required" for="email">E-mail</label>
+                        <input class="form-control" id="email" name="email" type="email" required maxlength="254"
+                               autocomplete="username" autofocus>
+                        <div class="invalid-feedback"></div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label required" for="senha">Senha</label>
+                        <input class="form-control" id="senha" name="senha" type="password" required
+                               autocomplete="current-password">
+                        <div class="invalid-feedback"></div>
+                    </div>
+                    <button class="btn btn-primary w-100" type="submit" data-carregando="Entrando…">Entrar</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+<noscript>Ative o JavaScript para usar o painel.</noscript>
+</body>
+</html>

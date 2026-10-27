@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
+import java.util.List;
 
 /**
  * Gestão de encomendas personalizadas (exige login). O e-mail do admin logado vai para o
@@ -39,8 +40,9 @@ public class EncomendaAdminController {
         this.service = service;
     }
 
+    /** ?status=ORCADA&status=AGUARDANDO_SINAL filtra por um ou mais status. */
     @GetMapping
-    public PaginaResposta<EncomendaResumoResposta> listar(@RequestParam(required = false) StatusEncomenda status,
+    public PaginaResposta<EncomendaResumoResposta> listar(@RequestParam(required = false) List<StatusEncomenda> status,
                                                          @RequestParam(defaultValue = "0") int pagina,
                                                          @RequestParam(defaultValue = "20") int tamanho) {
         return service.listar(status, pagina, tamanho);

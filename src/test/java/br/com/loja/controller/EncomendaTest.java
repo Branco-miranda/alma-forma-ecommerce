@@ -340,6 +340,9 @@ class EncomendaTest extends TesteDeIntegracao {
         mockMvc.perform(get("/api/admin/encomendas").param("status", "EM_ANALISE").with(ADMIN))
                 .andExpect(jsonPath("$.totalElementos").value(1))
                 .andExpect(jsonPath("$.conteudo[0].id").value((int) primeira));
+        // Vários status de uma vez (usado no Início do painel).
+        mockMvc.perform(get("/api/admin/encomendas").param("status", "EM_ANALISE", "SOLICITADA").with(ADMIN))
+                .andExpect(jsonPath("$.totalElementos").value(2));
 
         mockMvc.perform(post("/api/admin/encomendas/{id}/notas", primeira).with(ADMIN).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)

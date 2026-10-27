@@ -76,6 +76,21 @@ class ProducaoTest extends TesteDeIntegracao {
     }
 
     @Test
+    void filamentoAvisaQuandoFicaAbaixoDoMinimo() throws Exception {
+        long padrao = criarFilamento("PLA Rosa", "119.90", "200"); // mínimo padrão: 250 g
+        String comMinimoBaixo = postAdmin("/api/admin/filamentos", """
+                {"nome": "PLA Preto", "material": "PLA", "cor": "Preto", "precoKg": 99.90,
+                 "estoqueGramas": 200, "estoqueMinimoGramas": 100}
+                """);
+
+        mockMvc.perform(get("/api/admin/filamentos/{id}", padrao).with(ADMIN))
+                .andExpect(jsonPath("$.estoqueMinimoGramas").value(250.0))
+                .andExpect(jsonPath("$.abaixoDoMinimo").value(true));
+        org.assertj.core.api.Assertions.assertThat((Boolean) com.jayway.jsonpath.JsonPath.read(comMinimoBaixo,
+                "$.abaixoDoMinimo")).isFalse();
+    }
+
+    @Test
     void naoExcluiFilamentoUsadoPorVariante() throws Exception {
         montarProduto("1000", "500");
 

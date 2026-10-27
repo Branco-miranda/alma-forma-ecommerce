@@ -34,6 +34,11 @@ public record FilamentoRequisicao(
         @NotNull(message = "Informe o estoque em gramas.")
         @DecimalMin(value = "0.00", message = "O estoque não pode ser negativo.")
         @Digits(integer = 10, fraction = 2, message = "O estoque deve ter no máximo 2 casas decimais.")
-        BigDecimal estoqueGramas
+        BigDecimal estoqueGramas,
+
+        // Opcional; vazio usa 250 g.
+        @DecimalMin(value = "0.00", message = "O estoque mínimo não pode ser negativo.")
+        @Digits(integer = 10, fraction = 2, message = "O estoque mínimo deve ter no máximo 2 casas decimais.")
+        BigDecimal estoqueMinimoGramas
 ) {
 }

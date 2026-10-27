@@ -103,6 +103,25 @@ class ProdutoTest extends TesteDeIntegracao {
                 .andExpect(jsonPath("$.campos.prazoProducaoDias").exists());
     }
 
+    @Test
+    void buscaDoPainelProcuraNomeSlugESkuSemDiferenciarMaiusculas() throws Exception {
+        long caneca = criarProduto("Caneca Térmica", "30.00");
+        long vaso = criarProduto("Vaso Canelado", "44.90");
+        criarVariante(vaso, "Terracota", "XYZ-777");
+
+        mockMvc.perform(get("/api/admin/produtos").param("busca", "CANECA").with(ADMIN))
+                .andExpect(jsonPath("$.totalElementos").value(1))
+                .andExpect(jsonPath("$.conteudo[0].id").value((int) caneca));
+        mockMvc.perform(get("/api/admin/produtos").param("busca", "xyz-7").with(ADMIN))
+                .andExpect(jsonPath("$.totalElementos").value(1))
+                .andExpect(jsonPath("$.conteudo[0].id").value((int) vaso));
+        mockMvc.perform(get("/api/admin/produtos").param("busca", "vaso-can").param("status", "PUBLICADO").with(ADMIN))
+                .andExpect(jsonPath("$.totalElementos").value(0));
+        // "%" é procurado literalmente, não como curinga.
+        mockMvc.perform(get("/api/admin/produtos").param("busca", "%").with(ADMIN))
+                .andExpect(jsonPath("$.totalElementos").value(0));
+    }
+
     // ---------- Segurança ----------
 
     @Test

@@ -9,6 +9,7 @@ import br.com.loja.service.excecao.RecursoNaoEncontradoException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /** Cadastro de filamentos: preço por kg (custo do material) e estoque em gramas (produção). */
@@ -37,8 +38,9 @@ public class FilamentoService {
         if (repository.existsByNomeIgnoreCase(nome)) {
             throw new ConflitoException("Já existe um filamento chamado \"" + nome + "\".");
         }
-        return FilamentoResposta.de(repository.save(
-                new Filamento(nome, r.material().trim(), r.cor().trim(), r.precoKg(), r.estoqueGramas())));
+        Filamento filamento = new Filamento(nome, r.material().trim(), r.cor().trim(), r.precoKg(), r.estoqueGramas());
+        filamento.setEstoqueMinimoGramas(estoqueMinimo(r));
+        return FilamentoResposta.de(repository.save(filamento));
     }
 
     @Transactional
@@ -49,6 +51,7 @@ public class FilamentoService {
             throw new ConflitoException("Já existe um filamento chamado \"" + nome + "\".");
         }
         filamento.atualizar(nome, r.material().trim(), r.cor().trim(), r.precoKg(), r.estoqueGramas());
+        filamento.setEstoqueMinimoGramas(estoqueMinimo(r));
         return FilamentoResposta.de(filamento);
     }
 
@@ -60,6 +63,10 @@ public class FilamentoService {
                     + "\" é usado em alguma variante ou estimativa de encomenda. Troque-o antes de excluir.");
         }
         repository.delete(filamento);
+    }
+
+    private static BigDecimal estoqueMinimo(FilamentoRequisicao r) {
+        return r.estoqueMinimoGramas() == null ? Filamento.PADRAO_ESTOQUE_MINIMO : r.estoqueMinimoGramas();
     }
 
     Filamento buscarEntidade(Long id) {

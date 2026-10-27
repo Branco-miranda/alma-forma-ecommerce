@@ -81,7 +81,8 @@ public class DadosDeDesenvolvimento implements ApplicationRunner {
         filamento("PLA Bege", "Bege", "109.90");
         filamento("PLA Verde Sálvia", "Verde sálvia", "119.90");
         filamento("PLA Terracota", "Terracota", "119.90");
-        filamento("PLA Rosa", "Rosa", "119.90");
+        // Pouco estoque de propósito, para o painel mostrar o aviso de "abaixo do mínimo" (250 g).
+        filamento("PLA Rosa", "Rosa", "119.90", "220");
     }
 
     private void criarProdutosEmEstoque() {
@@ -195,8 +196,12 @@ public class DadosDeDesenvolvimento implements ApplicationRunner {
     }
 
     private void filamento(String nome, String cor, String precoKg) {
+        filamento(nome, cor, precoKg, "3000");
+    }
+
+    private void filamento(String nome, String cor, String precoKg, String estoqueGramas) {
         Long id = filamentoService.criar(new FilamentoRequisicao(nome, "PLA", cor, new BigDecimal(precoKg),
-                new BigDecimal("3000"))).id();
+                new BigDecimal(estoqueGramas), null)).id();
         filamentos.put(nome, id);
     }
 

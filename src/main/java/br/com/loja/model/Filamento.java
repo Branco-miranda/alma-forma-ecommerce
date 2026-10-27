@@ -16,6 +16,8 @@ import java.time.Instant;
 @Table(name = "filamentos")
 public class Filamento {
 
+    public static final BigDecimal PADRAO_ESTOQUE_MINIMO = new BigDecimal("250.00");
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -34,6 +36,10 @@ public class Filamento {
 
     @Column(name = "estoque_gramas", nullable = false, precision = 12, scale = 2)
     private BigDecimal estoqueGramas;
+
+    /** Abaixo disso o painel avisa que é hora de comprar (migração V5). */
+    @Column(name = "estoque_minimo_gramas", nullable = false, precision = 12, scale = 2)
+    private BigDecimal estoqueMinimoGramas = PADRAO_ESTOQUE_MINIMO;
 
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm;
@@ -68,6 +74,14 @@ public class Filamento {
         this.estoqueGramas = estoqueGramas;
     }
 
+    public void setEstoqueMinimoGramas(BigDecimal estoqueMinimoGramas) {
+        this.estoqueMinimoGramas = estoqueMinimoGramas;
+    }
+
+    public boolean isAbaixoDoMinimo() {
+        return estoqueGramas.compareTo(estoqueMinimoGramas) < 0;
+    }
+
     /** Desconta material usado na produção. Quem chama deve conferir antes se há o suficiente. */
     public void consumir(BigDecimal gramas) {
         if (estoqueGramas.compareTo(gramas) < 0) {
@@ -98,6 +112,10 @@ public class Filamento {
 
     public BigDecimal getEstoqueGramas() {
         return estoqueGramas;
+    }
+
+    public BigDecimal getEstoqueMinimoGramas() {
+        return estoqueMinimoGramas;
     }
 
     public Instant getCriadoEm() {

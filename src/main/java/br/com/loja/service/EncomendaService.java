@@ -192,11 +192,13 @@ public class EncomendaService {
 
     // ===================== Admin =====================
 
+    /** @param status vazio lista todas; um ou mais status filtram (ex.: as que aguardam o cliente) */
     @Transactional(readOnly = true)
-    public PaginaResposta<EncomendaResumoResposta> listar(StatusEncomenda status, int pagina, int tamanho) {
+    public PaginaResposta<EncomendaResumoResposta> listar(List<StatusEncomenda> status, int pagina, int tamanho) {
         Pageable pageable = PageRequest.of(Math.max(pagina, 0), Math.clamp(tamanho, 1, TAMANHO_PAGINA_MAXIMO),
                 Sort.by(Sort.Order.desc("criadoEm"), Sort.Order.desc("id")));
-        return PaginaResposta.de((status == null ? repository.findAll(pageable) : repository.findByStatus(status, pageable))
+        boolean semFiltro = status == null || status.isEmpty();
+        return PaginaResposta.de((semFiltro ? repository.findAll(pageable) : repository.findByStatusIn(status, pageable))
                 .map(mapeador::paraResumo));
     }
 

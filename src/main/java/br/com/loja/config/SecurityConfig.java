@@ -57,6 +57,13 @@ public class SecurityConfig {
                 // O mesmo repositório usado aqui é usado pelo AuthController para gravar o login na sessão.
                 .securityContext(ctx -> ctx.securityContextRepository(securityContextRepository))
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                // Content-Security-Policy: o navegador só executa scripts e carrega estilos do próprio
+                // site. Mesmo que algum texto malicioso escape para a página, ele não roda. Por isso o
+                // painel não tem scripts nem estilos inline, e nada vem de CDN.
+                .headers(headers -> headers.contentSecurityPolicy(csp -> csp.policyDirectives(
+                        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; "
+                                + "font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; "
+                                + "form-action 'self'; frame-ancestors 'none'")))
                 .logout(logout -> logout
                         .logoutUrl("/api/auth/logout")
                         .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT))

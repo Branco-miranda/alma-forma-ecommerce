@@ -16,6 +16,32 @@ public interface ProdutoRepository extends JpaRepository<Produto, Long> {
 
     Optional<Produto> findBySlugAndStatus(String slug, StatusProduto status);
 
+    /**
+     * Busca do painel: o termo (já em minúsculas e com % e _ escapados) é procurado no nome, no slug
+     * e no SKU das variantes.
+     */
+    @Query(value = """
+            select p from Produto p
+             where lower(p.nome) like :termo escape '\\' or lower(p.slug) like :termo escape '\\'
+                or exists (select v from Variante v where v.produto = p and lower(v.sku) like :termo escape '\\')""",
+            countQuery = """
+            select count(p) from Produto p
+             where lower(p.nome) like :termo escape '\\' or lower(p.slug) like :termo escape '\\'
+                or exists (select v from Variante v where v.produto = p and lower(v.sku) like :termo escape '\\')""")
+    Page<Produto> buscar(String termo, Pageable pageable);
+
+    @Query(value = """
+            select p from Produto p
+             where p.status = :status
+               and (lower(p.nome) like :termo escape '\\' or lower(p.slug) like :termo escape '\\'
+                or exists (select v from Variante v where v.produto = p and lower(v.sku) like :termo escape '\\'))""",
+            countQuery = """
+            select count(p) from Produto p
+             where p.status = :status
+               and (lower(p.nome) like :termo escape '\\' or lower(p.slug) like :termo escape '\\'
+                or exists (select v from Variante v where v.produto = p and lower(v.sku) like :termo escape '\\'))""")
+    Page<Produto> buscarPorStatus(StatusProduto status, String termo, Pageable pageable);
+
     boolean existsBySlug(String slug);
 
     boolean existsBySlugAndIdNot(String slug, Long id);

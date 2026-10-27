@@ -7,6 +7,7 @@ import org.springframework.http.MediaType;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -30,6 +31,24 @@ class ConfiguracaoELojaTest extends TesteDeIntegracao {
                         .content(ComposicaoProdutoTest.configuracaoJson("180", "1.50", "20.00", "10", "20", "10", "70")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.campos.margemAlvo").value("Margem alvo + imposto + taxa precisa ficar abaixo de 100%."));
+    }
+
+    @Test
+    void respostasTrazemContentSecurityPolicy() throws Exception {
+        mockMvc.perform(get("/api/loja"))
+                .andExpect(header().string("Content-Security-Policy",
+                        org.hamcrest.Matchers.containsString("script-src 'self'")))
+                .andExpect(header().string("Content-Security-Policy",
+                        org.hamcrest.Matchers.containsString("frame-ancestors 'none'")));
+    }
+
+    @Test
+    void painelEServidoPeloProprioSpring() throws Exception {
+        mockMvc.perform(get("/admin/login.html"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Security-Policy", org.hamcrest.Matchers.containsString("default-src 'self'")));
+        mockMvc.perform(get("/admin/vendor/tabler-1.6.1/tabler.min.css"))
+                .andExpect(status().isOk());
     }
 
     @Test

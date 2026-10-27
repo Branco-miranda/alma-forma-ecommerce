@@ -47,12 +47,16 @@ public class ProdutoAdminController {
         return ResponseEntity.created(URI.create("/api/admin/produtos/" + criado.id())).body(criado);
     }
 
-    /** Lista todos (rascunhos e publicados); ?status=RASCUNHO ou ?status=PUBLICADO filtra. */
+    /**
+     * Lista todos (rascunhos e publicados); ?status=RASCUNHO ou ?status=PUBLICADO filtra e
+     * ?busca=texto procura no nome, slug e SKU.
+     */
     @GetMapping
     public PaginaResposta<ProdutoAdminResposta> listar(@RequestParam(required = false) StatusProduto status,
+                                                       @RequestParam(required = false) String busca,
                                                        @RequestParam(defaultValue = "0") int pagina,
                                                        @RequestParam(defaultValue = "20") int tamanho) {
-        return produtoService.listarAdmin(status, pagina, tamanho);
+        return produtoService.listarAdmin(status, busca, pagina, tamanho);
     }
 
     @GetMapping("/{id}")

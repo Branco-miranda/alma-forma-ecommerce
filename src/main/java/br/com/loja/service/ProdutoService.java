@@ -64,11 +64,25 @@ public class ProdutoService {
         return mapeador.paraAdmin(repository.save(produto));
     }
 
+    /** @param busca opcional: procura no nome, slug e SKU das variantes, sem diferenciar maiúsculas */
     @Transactional(readOnly = true)
-    public PaginaResposta<ProdutoAdminResposta> listarAdmin(StatusProduto status, int pagina, int tamanho) {
+    public PaginaResposta<ProdutoAdminResposta> listarAdmin(StatusProduto status, String busca, int pagina, int tamanho) {
         Pageable pageable = paginacao(pagina, tamanho);
-        Page<Produto> produtos = status == null ? repository.findAll(pageable) : repository.findByStatus(status, pageable);
+        String termo = limpar(busca);
+        Page<Produto> produtos;
+        if (termo == null) {
+            produtos = status == null ? repository.findAll(pageable) : repository.findByStatus(status, pageable);
+        } else {
+            String padrao = "%" + escaparLike(termo.toLowerCase(Locale.ROOT)) + "%";
+            produtos = status == null ? repository.buscar(padrao, pageable)
+                    : repository.buscarPorStatus(status, padrao, pageable);
+        }
         return PaginaResposta.de(produtos.map(mapeador::paraAdmin));
+    }
+
+    /** "%" e "_" digitados na busca são procurados literalmente, e não como curingas do LIKE. */
+    private static String escaparLike(String texto) {
+        return texto.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     @Transactional(readOnly = true)

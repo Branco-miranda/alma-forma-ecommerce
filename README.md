@@ -8,7 +8,8 @@ AMS: uma cor por peça; produtos coloridos são montados com peças encaixadas).
 - **Etapa 3:** peças, variantes de cor, filamentos, custo calculado, produção, fila e configurações.
 - **Etapa 2B:** encomendas personalizadas (pedidos fora do catálogo ou com personalização que muda
   o preço), com orçamento, aprovação pelo cliente e acompanhamento por link.
-- Painel administrativo e vitrine (telas) ainda não foram feitos.
+- **Etapa 3A:** painel administrativo em HTML/CSS/JS puro (`/admin/`).
+- A vitrine (telas da loja) ainda não foi feita.
 
 ## Pré-requisitos
 
@@ -121,6 +122,84 @@ com as mesmas migrações. Não é preciso rodar o `docker compose up` antes: o 
 (no Windows/PowerShell: `.\mvnw.cmd test`). A primeira execução demora mais, porque baixa a imagem do PostgreSQL.
 Sem Docker, os testes de integração falham com `Could not find a valid Docker environment`.
 Antes de cada teste, o banco é limpo e as configurações voltam aos valores da migração.
+
+## Painel administrativo
+
+Com a aplicação rodando, abra **http://localhost:8080/admin/** e entre com `ADMIN_EMAIL` e
+`ADMIN_SENHA` do `.env`.
+
+| Tela | O que faz |
+|------|-----------|
+| **Início** | Filamentos abaixo do mínimo, itens na fila e tempo total, encomendas novas e encomendas aguardando o cliente (aprovação ou sinal). Os pedidos da loja entram aqui na etapa 4. |
+| **Produtos** | Lista com busca (nome, slug ou SKU), filtro por status e paginação. O formulário tem as abas **Dados**, **Peças**, **Variantes**, **Custo**, **Imagens** e **Origem do modelo**. Em Dados e em Custo, o custo de cada variante e a **margem do preço digitado** mudam enquanto você digita. |
+| **Filamentos** | Cadastro, estoque em gramas e **estoque mínimo** (padrão 250 g). |
+| **Produção** | Registrar peças prontas (mostra o filamento gasto ou o que falta) e a fila, com ordem ajustada pelos botões ↑ ↓. |
+| **Encomendas** | Lista com filtro por status. O detalhe mostra imagens, estimativa de custo, orçamento com link para o cliente, mudanças de status (só as permitidas), histórico e notas internas. |
+| **Configurações** | Parâmetros do custo, volume da impressora, % de sinal e nome da loja (só leitura, vem de `LOJA_NOME`). |
+
+**Como foi feito:**
+
+- **Base visual:** [Tabler](https://tabler.io) **1.6.1**, licença **MIT**. Os arquivos estão
+  copiados em `static/admin/vendor/tabler-1.6.1/` (com o `LICENSE.txt`), sem CDN. Escolhi a 1.6.1
+  e não a 1.7.1, publicada três dias antes, para não colocar no projeto um pacote recém-publicado.
+  A integridade foi conferida pelo hash do registro npm.
+- **Organização:** inspirada em painéis de loja como o da Shopify (menu lateral claro, busca no
+  topo, listas e cartões), com visual, ícones e código próprios.
+- **JavaScript puro em módulos** (`static/admin/js/`):
+  - `api.js`: chamadas com cookie e token CSRF;
+  - `dom.js`: monta a interface;
+  - `formulario.js`: validação e erros por campo;
+  - `layout.js`: menu e topo;
+  - `paginas/`: uma por tela.
+- **Nunca `innerHTML`:** todo texto da API entra como `textContent`, e links passam por
+  `urlSegura` (só `http(s)` ou caminhos do próprio site).
+- **Content-Security-Policy:** o servidor só deixa rodar scripts e estilos do próprio site. Por
+  isso não há scripts nem estilos inline nos HTML.
+- **Sessão:** qualquer 401 leva ao login e, depois de entrar, de volta à mesma página. Um 403 num
+  POST/PUT/DELETE (token CSRF velho) busca um token novo e tenta uma vez.
+- **Validação nos dois lados:** atributos HTML (`required`, `min`, `maxlength`…) com mensagens
+  do navegador em português, e os erros por campo do back-end aparecem embaixo de cada campo.
+
+## Roteiro manual de verificação do painel
+
+Use o perfil `dev` para ter dados de exemplo (`.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"`).
+Faça no computador e repita os passos 2, 5 e 11 com o navegador em modo celular (F12 → ícone de
+celular, ou o próprio celular na mesma rede).
+
+1. **Login:** abra `/admin/`. Deve ir para o login. Uma senha errada mostra *"E-mail ou senha
+   inválidos."*. A senha certa leva ao Início.
+2. **Início:** os 4 números aparecem. O *PLA Rosa* aparece abaixo do mínimo (o seed o deixa com
+   pouco estoque de propósito).
+3. **Busca:** digite `vaso` na busca do topo e aperte Enter. A lista de Produtos mostra só o vaso.
+   Busque também por um SKU, ex.: `CAPS-PT`.
+4. **Produto, aba Dados:** abra um produto e mude o preço para um valor baixo (ex.: 5). A margem
+   fica **vermelha e negativa** na hora. Volte o preço e clique em *Salvar dados*.
+5. **Abas:** passe por Peças, Variantes, Custo, Imagens e Origem. Adicione uma peça com largura
+   **200 mm**. Deve aparecer o aviso de peça maior que a impressora, sem bloquear.
+6. **Validação:** em *Adicionar peça*, clique em salvar com o formulário vazio. Os campos ficam
+   vermelhos com a mensagem embaixo.
+7. **Imagens:** envie um JPG ou PNG (vira a principal); tente um arquivo `.gif` (recusado).
+   Use *Principal*, ◀ ▶ e *Remover*.
+8. **Publicar:** num produto sem variantes, *Publicar* mostra o erro *"Cadastre ao menos uma
+   variante…"*. Num produto com variante, publica.
+9. **Filamentos:** edite o mínimo de um filamento para mais do que o estoque. Aparece a etiqueta
+   *abaixo do mínimo*, e o filamento entra na lista do Início.
+10. **Produção:** registre 50 unidades de *Plaquinha – Rosa e branco*. Deve aparecer *"Filamento
+    insuficiente. Nada foi alterado."*. Registre 1 de outra variante: aparece o consumo de filamento.
+11. **Fila:** adicione dois itens e use ↑ ↓. A ordem fica salva ao recarregar a página.
+12. **Encomenda:** crie uma pelo formulário público (ou pela API) e abra-a em Encomendas:
+    1. *Calcular e salvar estimativa* mostra custo e preço sugerido;
+    2. *Enviar orçamento* passa para **Orçada**;
+    3. copie o link do cliente;
+    4. *Registrar aprovação do cliente* → *Aguardar sinal* → *Marcar sinal como pago*: passa para
+       **Na fila** e aparece em Produção;
+    5. adicione uma nota interna.
+13. **Configurações:** ponha margem 90%. O texto do divisor mostra *"inválido"*, e salvar mostra o
+    erro no campo. Volte o valor e salve.
+14. **Sessão expirada:** com uma tela aberta, clique em *Sair* em outra aba e tente salvar algo na
+    primeira. Ela vai para o login e, depois de entrar, volta para a mesma página.
+15. **Segurança:** em qualquer tela, F12 → Console. Não deve haver erros de CSP nem de script
+    (os 401 da primeira visita ao login são esperados).
 
 ## Endpoints
 
@@ -354,7 +433,7 @@ src/main/java/br/com/loja/
 src/main/resources/
 ├── application.properties
 ├── db/migration/      # Migrações Flyway (V1, V2, V3...) — nunca edite uma já aplicada
-└── static/            # Front-end (HTML/CSS/JS) — ainda vazio
+└── static/admin/      # Painel administrativo (HTML, CSS, JS em módulos, Tabler em vendor/)
 ```
 
 ## Decisões importantes
@@ -426,6 +505,26 @@ src/main/resources/
 - **Notificações depois do commit**, para nunca avisar algo que não foi gravado.
 - **Datas de validade no fuso de São Paulo**, e não no do servidor (que pode estar em UTC).
 
+### Etapa 3A (painel administrativo)
+
+- **Estoque mínimo por filamento** (migração V5, padrão 250 g), porque cores muito usadas
+  precisam de mais folga.
+- **"Pedidos aguardando" no Início = encomendas aguardando o cliente** (ORÇADA, APROVADA, AGUARDANDO
+  SINAL), até os pedidos existirem (etapa 4).
+- **Back-end ganhou o necessário para o painel:**
+  - `?busca=` em `/api/admin/produtos` (nome, slug e SKU; `%` e `_` são procurados literalmente);
+  - vários `?status=` em `/api/admin/encomendas`;
+  - `estoqueMinimoGramas` e `abaixoDoMinimo` nos filamentos;
+  - cabeçalho **Content-Security-Policy** em todas as respostas;
+  - `/admin` e `/admin/` levam ao painel.
+- **Telas separadas (uma página HTML por tela)** em vez de aplicação de página única: mais simples
+  sem framework, e o botão "voltar" do navegador funciona naturalmente. Menu e topo são montados
+  por `layout.js`, para não repetir HTML.
+- **Reordenar a fila por botões ↑ ↓** em vez de arrastar e soltar: funciona igual no celular.
+- **Confirmações com `window.confirm`** antes de excluir, cancelar, recusar e marcar sinal pago.
+- **Produção lista até 100 produtos** nos seletores de variante. Basta para o catálogo atual;
+  se crescer, troque por busca.
+
 ### Dependências e por que cada uma existe
 
 | Dependência                     | Motivo                                                       |
@@ -442,7 +541,8 @@ src/main/resources/
 | `spring-boot-testcontainers` (teste)        | Liga o contêiner do PostgreSQL ao Spring automaticamente |
 | `testcontainers-postgresql` (teste)         | Sobe o PostgreSQL em Docker durante os testes    |
 
-As etapas 3 e 2B não adicionaram nenhuma dependência.
+As etapas 3 e 2B não adicionaram nenhuma dependência Java. O painel (3A) usa o **Tabler 1.6.1
+(MIT)**, copiado para `static/admin/vendor/` (CSS e JS já compilados, sem Node.js nem etapa de build).
 
 ## Pendências conhecidas
 
