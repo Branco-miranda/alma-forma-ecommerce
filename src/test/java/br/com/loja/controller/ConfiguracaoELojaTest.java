@@ -52,6 +52,13 @@ class ConfiguracaoELojaTest extends TesteDeIntegracao {
     }
 
     @Test
+    void raizLevaAoPainelEnquantoAVitrineNaoExiste() throws Exception {
+        mockMvc.perform(get("/"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location", "/admin/index.html"));
+    }
+
+    @Test
     void nomeDaLojaEPublico() throws Exception {
         mockMvc.perform(get("/api/loja"))
                 .andExpect(status().isOk())

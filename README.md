@@ -128,6 +128,10 @@ Antes de cada teste, o banco é limpo e as configurações voltam aos valores da
 Com a aplicação rodando, abra **http://localhost:8080/admin/** e entre com `ADMIN_EMAIL` e
 `ADMIN_SENHA` do `.env`.
 
+> Provisório: enquanto a vitrine não existe, abrir só **http://localhost:8080** também leva ao
+> painel (redirecionamento em `WebConfig`). Quando a vitrine for criada, ela passa a ocupar a raiz
+> e esse redirecionamento sai.
+
 | Tela | O que faz |
 |------|-----------|
 | **Início** | Filamentos abaixo do mínimo, itens na fila e tempo total, encomendas novas e encomendas aguardando o cliente (aprovação ou sinal). Os pedidos da loja entram aqui na etapa 4. |
