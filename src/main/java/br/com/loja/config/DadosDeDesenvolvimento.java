@@ -22,10 +22,12 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 /**
  * Dados de exemplo para desenvolvimento: filamentos e 10 produtos em RASCUNHO, com valores
@@ -270,9 +272,14 @@ public class DadosDeDesenvolvimento implements ApplicationRunner {
         }
 
         void criar() {
+            // Embalagem fictícia: peso das peças + 150 g de caixa; medidas da maior peça + 2 cm de folga.
+            int peso = 150 + pecas.stream().mapToInt(p -> p.gramas().intValue() * p.quantidade()).sum();
+            BigDecimal comprimento = maiorMedidaCm(PecaRequisicao::larguraMm);
+            BigDecimal largura = maiorMedidaCm(PecaRequisicao::profundidadeMm);
+            BigDecimal altura = maiorMedidaCm(PecaRequisicao::alturaMm);
             ProdutoAdminResposta produto = produtoService.criar(new ProdutoRequisicao(nome, null, descricao,
                     new BigDecimal(preco), disponibilidade, prazo, observacoes, montagemMin,
-                    new BigDecimal(embalagem), OrigemModelo.PROPRIO, null, null, null));
+                    new BigDecimal(embalagem), peso, comprimento, largura, altura, OrigemModelo.PROPRIO, null, null, null));
             Long id = produto.id();
 
             for (PecaRequisicao peca : pecas) {
@@ -292,6 +299,12 @@ public class DadosDeDesenvolvimento implements ApplicationRunner {
             for (int[] producao : producoes) {
                 producaoService.registrar(produto.variantes().get(producao[0]).id(), producao[1]);
             }
+        }
+
+        /** A maior medida das peças nesse eixo, em cm, + 2 cm de folga da embalagem. */
+        private BigDecimal maiorMedidaCm(Function<PecaRequisicao, BigDecimal> eixo) {
+            BigDecimal maiorMm = pecas.stream().map(eixo).max(BigDecimal::compareTo).orElse(BigDecimal.valueOf(80));
+            return maiorMm.movePointLeft(1).add(BigDecimal.valueOf(2)).setScale(1, RoundingMode.HALF_UP);
         }
     }
 }

@@ -123,6 +123,10 @@ function corpoProduto(trocas = {}) {
         observacoesPreparo: produto.observacoesPreparo,
         tempoMontagemMin: produto.tempoMontagemMin,
         custoEmbalagem: produto.custoEmbalagem,
+        pesoEmbaladoGramas: produto.pesoEmbaladoGramas,
+        embalagemComprimentoCm: produto.embalagemComprimentoCm,
+        embalagemLarguraCm: produto.embalagemLarguraCm,
+        embalagemAlturaCm: produto.embalagemAlturaCm,
         origemModelo: produto.origemModelo,
         tipoLicenca: produto.tipoLicenca,
         linkModelo: produto.linkModelo,
@@ -165,7 +169,18 @@ function formularioDados(atual) {
                     el('div', {class: 'col-sm-6'}, campo('Tempo de montagem (min)', entradaInteira('tempoMontagemMin', {
                         min: 0, value: atual?.tempoMontagemMin ?? 0}))),
                     el('div', {class: 'col-sm-6'}, campo('Custo de embalagem (R$)', entradaDecimal('custoEmbalagem', {
-                        min: 0, value: atual?.custoEmbalagem ?? 0}))))),
+                        min: 0, value: atual?.custoEmbalagem ?? 0})))),
+                el('h4', {class: 'mt-2', texto: 'Embalagem para o frete'}),
+                el('p', {class: 'af-subtitulo', texto: 'Produto já embalado, pronto para postar. Sem peso e medidas, o frete não é calculado e o cliente não consegue finalizar a compra.'}),
+                el('div', {class: 'row'},
+                    el('div', {class: 'col-6 col-md-3'}, campo('Peso (g)', entradaInteira('pesoEmbaladoGramas', {
+                        min: 1, max: 30000, value: atual?.pesoEmbaladoGramas}))),
+                    el('div', {class: 'col-6 col-md-3'}, campo('Comprimento (cm)', entradaDecimal('embalagemComprimentoCm', {
+                        min: 0.1, max: 200, step: '0.1', value: atual?.embalagemComprimentoCm}))),
+                    el('div', {class: 'col-6 col-md-3'}, campo('Largura (cm)', entradaDecimal('embalagemLarguraCm', {
+                        min: 0.1, max: 200, step: '0.1', value: atual?.embalagemLarguraCm}))),
+                    el('div', {class: 'col-6 col-md-3'}, campo('Altura (cm)', entradaDecimal('embalagemAlturaCm', {
+                        min: 0.1, max: 200, step: '0.1', value: atual?.embalagemAlturaCm}))))),
             el('div', {class: 'col-lg-4'},
                 campo('Preço de venda (R$)', preco),
                 atual ? painelMargem(preco) : alerta('info', 'O custo e a margem aparecem depois de cadastrar peças e variantes.'))),
@@ -182,6 +197,10 @@ function formularioDados(atual) {
             observacoesPreparo: texto(form, 'observacoesPreparo'),
             tempoMontagemMin: numeroDe(form, 'tempoMontagemMin'),
             custoEmbalagem: numeroDe(form, 'custoEmbalagem'),
+            pesoEmbaladoGramas: numeroDe(form, 'pesoEmbaladoGramas'),
+            embalagemComprimentoCm: numeroDe(form, 'embalagemComprimentoCm'),
+            embalagemLarguraCm: numeroDe(form, 'embalagemLarguraCm'),
+            embalagemAlturaCm: numeroDe(form, 'embalagemAlturaCm'),
         };
         if (!atual) {
             const criado = await api.post('/api/admin/produtos', dados);

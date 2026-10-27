@@ -50,9 +50,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/encomendas/*").permitAll()
                         // Vitrine: conferência do carrinho (só lê o banco; preço sempre vem do servidor).
                         .requestMatchers(HttpMethod.POST, "/api/carrinho/conferir").permitAll()
-                        // Checkout como convidado: CEP, resumo, criar pedido e acompanhar pelo token.
+                        // Checkout como convidado: CEP, resumo, frete, criar pedido e acompanhar pelo token.
                         .requestMatchers(HttpMethod.GET, "/api/cep/*", "/api/pedidos/*").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/checkout/resumo", "/api/pedidos", "/api/funil").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/checkout/resumo", "/api/frete/cotar", "/api/pedidos",
+                                "/api/funil").permitAll()
                         .requestMatchers("/api/admin/**").hasRole(AdministradorUserDetailsService.PAPEL_ADMIN)
                         // Negar por padrão: qualquer rota de API nova fica bloqueada até ser liberada aqui.
                         .requestMatchers("/api/**").denyAll()

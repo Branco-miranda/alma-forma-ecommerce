@@ -83,7 +83,7 @@ function desenhar(p, novo) {
                 el('span', {texto: reais(i.subtotal)})))),
             el('dl', {class: 'dados secao'},
                 el('div', {}, el('dt', {texto: 'Produtos'}), el('dd', {texto: reais(p.subtotal)})),
-                el('div', {}, el('dt', {texto: 'Frete'}), el('dd', {texto: reais(p.freteValor)})),
+                el('div', {}, el('dt', {texto: `Frete (${p.freteServico})`}), el('dd', {texto: p.freteGratis ? 'Grátis' : reais(p.freteValor)})),
                 el('div', {}, el('dt', {texto: 'Total'}), el('dd', {texto: reais(p.total)})),
                 el('div', {}, el('dt', {texto: 'Entrega estimada até'}), el('dd', {texto: data(p.dataEstimadaEntrega)})),
                 el('div', {}, el('dt', {texto: 'Destino'}), el('dd', {texto: `${p.cidade}/${p.uf}`})))),

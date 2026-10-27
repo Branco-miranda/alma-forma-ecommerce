@@ -1,8 +1,8 @@
-/** Configurações: parâmetros do cálculo de custo, volume da impressora, sinal padrão e dados da loja. */
+/** Configurações: parâmetros do cálculo de custo, volume da impressora, sinal padrão, frete e dados da loja. */
 import {api} from '../api.js';
 import {montarLayout} from '../layout.js';
 import {el, substituir, carregando, caixaErro, avisar, cartao, percentual} from '../dom.js';
-import {campo, entradaDecimal, aoEnviar, numeroDe} from '../formulario.js';
+import {campo, entradaDecimal, entradaInteira, aoEnviar, numeroDe} from '../formulario.js';
 
 const CAMPOS = [
     ['Energia', [
@@ -27,9 +27,7 @@ const CAMPOS = [
     ['Encomendas personalizadas', [
         ['percentualSinalPadrao', '% de sinal padrão', {min: 0.01, max: 100}],
     ]],
-    ['Pedidos e frete', [
-        ['freteValor', 'Frete para todo o Brasil (R$)', {min: 0}],
-        ['fretePrazoDias', 'Prazo do frete (dias úteis)', {min: 0, max: 90, step: 1}],
+    ['Pedidos', [
         ['preparoProntaEntregaDias', 'Preparo da pronta entrega (dias úteis)', {min: 0, max: 30, step: 1}],
         ['expiracaoReservaMinutos', 'Prazo para pagar (minutos)', {min: 5, max: 10080, step: 1}],
     ]],
@@ -66,6 +64,7 @@ function formulario(config) {
                 el('div', {class: 'col-sm-6 col-md-4'},
                     campo(rotulo, entradaDecimal(nome, {required: true, ...limites, value: config[nome]}))))));
     }
+    form.append(...camposDeFrete(config));
     form.append(
         el('div', {class: 'alert alert-info'},
             'Preço sugerido = custo ÷ (1 − margem − imposto − taxa). Hoje o divisor é ', divisor,
@@ -90,10 +89,44 @@ function formulario(config) {
                 corpo[nome] = numeroDe(form, nome);
             }
         }
+        corpo.freteGratisAtivo = form.elements.freteGratisAtivo.checked;
+        corpo.freteGratisAcima = numeroDe(form, 'freteGratisAcima');
+        corpo.freteReserva = config.freteReserva.map((linha, i) => ({
+            regiao: linha.regiao,
+            valor: numeroDe(form, `freteReserva[${i}].valor`),
+            prazoDias: numeroDe(form, `freteReserva[${i}].prazoDias`),
+        }));
         await api.put('/api/admin/configuracoes', corpo);
         avisar('Configurações salvas. Os custos dos produtos já usam os novos valores.');
     });
     return cartao('Cálculo de custo', form);
+}
+
+/**
+ * Frete grátis e tabela de reserva por região. Os nomes dos campos da tabela seguem os da API
+ * (freteReserva[0].valor...), para os erros do servidor aparecerem embaixo do campo certo.
+ */
+function camposDeFrete(config) {
+    return [
+        el('h4', {class: 'mt-2', texto: 'Frete'}),
+        el('p', {class: 'af-subtitulo', texto: 'O frete é cotado no Melhor Envio. Grátis: a opção mais barata sai por R$ 0,00 '
+            + 'quando os produtos somam pelo menos o valor abaixo; as outras continuam com preço.'}),
+        el('div', {class: 'row align-items-end'},
+            el('div', {class: 'col-sm-6 col-md-4 mb-3'}, el('label', {class: 'form-check form-switch'},
+                el('input', {class: 'form-check-input', type: 'checkbox', name: 'freteGratisAtivo', checked: config.freteGratisAtivo}),
+                el('span', {class: 'form-check-label', texto: 'Frete grátis ligado'}))),
+            el('div', {class: 'col-sm-6 col-md-4'},
+                campo('Grátis a partir de (R$)', entradaDecimal('freteGratisAcima', {required: true, min: 0, value: config.freteGratisAcima})))),
+        el('h4', {class: 'mt-2', texto: 'Tabela de reserva'}),
+        el('p', {class: 'af-subtitulo', texto: 'Usada quando o Melhor Envio não responde ou não atende o CEP, para o checkout '
+            + 'nunca travar. A região sai do CEP de destino.'}),
+        ...config.freteReserva.map((linha, i) => el('div', {class: 'row'},
+            el('div', {class: 'col-12 col-md-4 fw-semibold pt-md-4 mb-2', texto: linha.nomeRegiao}),
+            el('div', {class: 'col-6 col-md-4'}, campo('Valor (R$)', entradaDecimal(`freteReserva[${i}].valor`,
+                {required: true, min: 0, value: linha.valor}))),
+            el('div', {class: 'col-6 col-md-4'}, campo('Prazo (dias úteis)', entradaInteira(`freteReserva[${i}].prazoDias`,
+                {required: true, min: 0, max: 90, value: linha.prazoDias}))))),
+    ];
 }
 
 function cartaoLoja(loja) {

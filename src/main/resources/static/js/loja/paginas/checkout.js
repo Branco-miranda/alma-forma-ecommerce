@@ -1,7 +1,8 @@
 /**
  * Checkout como convidado: só os campos necessários para entregar. O CEP preenche cidade e estado
- * (consulta feita pelo servidor). Preço, frete, total e prazo vêm sempre do servidor; o navegador
- * manda só SKU, quantidade, contato e endereço.
+ * e traz as opções de frete (consultas feitas pelo servidor). Preço, frete, total e prazo vêm sempre
+ * do servidor; o navegador manda só SKU, quantidade, contato, endereço e o CÓDIGO do frete escolhido
+ * (o valor é recalculado ao criar o pedido).
  */
 import {api, registrarFunil} from '../api.js';
 import {montarLayout} from '../layout.js';
@@ -14,6 +15,11 @@ const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', '
 
 let area;
 let resumoEl;
+let freteEl;
+let resumoAtual = null;
+let cotacao = null;
+let freteEscolhido = null;
+let cepCotado = '';
 
 async function iniciar() {
     const nomeLoja = await montarLayout('carrinho');
@@ -50,16 +56,25 @@ function contarInicioDoCheckout() {
 
 async function atualizarResumo() {
     try {
-        const resumo = await api.post('/api/checkout/resumo', {itens: lerCarrinho()});
-        desenharResumo(resumo);
-        return resumo;
+        resumoAtual = await api.post('/api/checkout/resumo', {itens: lerCarrinho()});
+        desenharResumo();
+        return resumoAtual;
     } catch (erro) {
         substituir(resumoEl, aviso(erro.message, 'erro'));
         return null;
     }
 }
 
-function desenharResumo(r) {
+function opcaoEscolhida() {
+    return cotacao?.opcoes.find(o => o.codigo === freteEscolhido) ?? null;
+}
+
+function desenharResumo() {
+    const r = resumoAtual;
+    if (!r) {
+        return;
+    }
+    const opcao = opcaoEscolhida();
     const indisponiveis = r.itens.filter(i => !i.disponivel);
     substituir(resumoEl,
         el('h2', {id: 'titulo-resumo', class: 'rotulo', texto: 'Resumo do pedido'}),
@@ -70,12 +85,15 @@ function desenharResumo(r) {
                 el('div', {class: 'suave', texto: i.precoUnitario != null ? `${i.quantidade} × ${reais(i.precoUnitario)}` : ''}),
                 i.mensagem ? el('p', {class: 'erro-campo', texto: i.mensagem}) : null)))),
         linha('Produtos', reais(r.subtotal)),
-        linha('Frete', reais(r.freteValor)),
-        el('div', {class: 'linha-total'}, el('span', {texto: 'Total'}), el('span', {texto: reais(r.total)})),
-        el('p', {class: 'aviso'},
-            el('strong', {texto: `Entrega estimada até ${data(r.dataEstimadaEntrega)}`}),
+        linha('Frete', opcao ? (opcao.gratis ? 'Grátis' : reais(opcao.preco)) : 'Informe o CEP'),
+        el('div', {class: 'linha-total'}, el('span', {texto: 'Total'}), el('span', {texto: reais(opcao ? opcao.total : r.subtotal)})),
+        opcao ? el('p', {class: 'aviso'},
+            el('strong', {texto: `Entrega estimada até ${data(opcao.dataEstimadaEntrega)}`}),
             el('br'),
-            el('span', {class: 'suave', texto: `${r.prazoTotalDiasUteis} dias úteis: ${r.prazoProducaoDias} de produção/preparo + ${r.fretePrazoDias} de transporte.`})),
+            el('span', {class: 'suave', texto: `${opcao.prazoTotalDias} dias úteis: ${cotacao.prazoProducaoDias} de produção/preparo + ${opcao.prazoFreteDias} de transporte.`}))
+            : null,
+        r.freteGratisAcima != null && !opcao?.gratis
+            ? el('p', {class: 'dica suave', texto: `Frete grátis na opção mais econômica a partir de ${reais(r.freteGratisAcima)} em produtos.`}) : null,
         indisponiveis.length ? el('p', {class: 'aviso aviso-erro'}, 'Há itens indisponíveis. ',
             el('a', {href: '/carrinho.html', texto: 'Revise o carrinho'}), ' antes de finalizar.') : null);
 }
@@ -92,6 +110,7 @@ function formulario() {
     const uf = el('select', {name: 'endereco.uf', required: true, autocomplete: 'address-level1'},
         el('option', {value: '', texto: 'Escolha'}), UFS.map(sigla => el('option', {value: sigla, texto: sigla})));
     const erroGeral = el('div');
+    freteEl = el('div', {}, el('p', {class: 'dica', texto: 'Digite o CEP para ver as opções de frete.'}));
 
     const form = el('form', {class: 'formulario', novalidate: true},
         el('fieldset', {class: 'cartao'},
@@ -110,6 +129,9 @@ function formulario() {
             campo('Bairro', entrada('endereco.bairro', {type: 'text', required: true, maxlength: 100})),
             campo('Cidade', entrada('endereco.cidade', {type: 'text', required: true, maxlength: 100, autocomplete: 'address-level2'})),
             campo('Estado', uf)),
+        el('fieldset', {class: 'cartao'},
+            el('legend', {class: 'rotulo', texto: 'Frete'}),
+            freteEl),
         el('div', {class: 'campo-isca', 'aria-hidden': 'true'},
             el('label', {for: 'website', texto: 'Deixe este campo vazio'}),
             el('input', {id: 'website', name: 'website', type: 'text', tabindex: '-1', autocomplete: 'off'})),
@@ -126,6 +148,11 @@ function formulario() {
         if (!validar(form)) {
             return;
         }
+        if (!opcaoEscolhida()) {
+            substituir(erroGeral, aviso('Escolha uma opção de frete (digite o CEP para ver as opções).', 'erro'));
+            form.elements['endereco.cep'].focus();
+            return;
+        }
         const botao = form.querySelector('button[type="submit"]');
         botao.disabled = true;
         botao.textContent = 'Enviando pedido…';
@@ -139,6 +166,7 @@ function formulario() {
                     complemento: v('endereco.complemento') || null, bairro: v('endereco.bairro'),
                     cidade: v('endereco.cidade'), uf: v('endereco.uf'),
                 },
+                freteOpcao: freteEscolhido,
                 website: form.elements.website.value,
             });
             limparCarrinho();
@@ -150,6 +178,7 @@ function formulario() {
             }
             if (erro.status === 409) {
                 await atualizarResumo(); // mostra o que ficou indisponível
+                await cotarFrete(cepCotado, true); // o frete pode ter mudado (ex.: transportadora fora do ar)
             }
             botao.disabled = false;
             botao.textContent = 'Finalizar pedido';
@@ -168,6 +197,7 @@ function ligarCep(form, cep, status) {
             return;
         }
         ultimaConsulta = digitos;
+        cotarFrete(digitos);
         status.textContent = 'Procurando o endereço…';
         try {
             const endereco = await api.get(`/api/cep/${digitos}`);
@@ -193,6 +223,48 @@ function ligarCep(form, cep, status) {
             }
         }
     });
+}
+
+/** Busca as opções de frete no servidor e as mostra como rádios; a mais barata já vem escolhida. */
+async function cotarFrete(cep, forcar = false) {
+    if (!cep || (cep === cepCotado && cotacao && !forcar)) {
+        return;
+    }
+    cepCotado = cep;
+    substituir(freteEl, el('p', {class: 'dica', texto: 'Calculando o frete…'}));
+    try {
+        const resposta = await api.post('/api/frete/cotar', {cep, itens: lerCarrinho()});
+        if (cep !== cepCotado) {
+            return; // o cliente já digitou outro CEP
+        }
+        cotacao = resposta;
+        if (!opcaoEscolhida()) {
+            freteEscolhido = cotacao.opcoes[0]?.codigo ?? null;
+        }
+        desenharFrete();
+    } catch (erro) {
+        cotacao = null;
+        freteEscolhido = null;
+        substituir(freteEl, aviso(erro.message, 'erro'));
+    }
+    desenharResumo();
+}
+
+function desenharFrete() {
+    const opcoes = el('div', {class: 'opcoes-frete'}, cotacao.opcoes.map(o => {
+        const radio = el('input', {type: 'radio', name: 'freteOpcao', value: o.codigo, checked: o.codigo === freteEscolhido});
+        radio.addEventListener('change', () => {
+            freteEscolhido = o.codigo;
+            desenharResumo();
+        });
+        return el('label', {class: 'opcao-frete'}, radio,
+            el('span', {class: 'descricao-frete'},
+                el('strong', {texto: o.servico}),
+                el('br'),
+                el('span', {class: 'suave', texto: `Chega até ${data(o.dataEstimadaEntrega)} (${o.prazoTotalDias} dias úteis)`})),
+            el('span', {class: 'preco-frete', texto: o.gratis ? 'Grátis' : reais(o.preco)}));
+    }));
+    substituir(freteEl, cotacao.aviso ? aviso(cotacao.aviso) : null, opcoes);
 }
 
 iniciar();

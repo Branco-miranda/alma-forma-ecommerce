@@ -20,6 +20,8 @@ public record PedidoPublicoResposta(
         List<Item> itens,
         BigDecimal subtotal,
         BigDecimal freteValor,
+        String freteServico,
+        boolean freteGratis,
         BigDecimal total,
         int prazoProducaoDias,
         int fretePrazoDias,

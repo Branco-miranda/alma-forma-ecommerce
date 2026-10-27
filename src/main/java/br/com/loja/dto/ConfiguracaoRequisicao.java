@@ -1,13 +1,17 @@
 package br.com.loja.dto;
 
+import br.com.loja.model.RegiaoFrete;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 /** Corpo de PUT /api/admin/configuracoes. Percentuais de 0 a 100 (10 = 10%). */
 public record ConfiguracaoRequisicao(
@@ -77,15 +81,18 @@ public record ConfiguracaoRequisicao(
         @Digits(integer = 3, fraction = 2, message = "Percentual inválido.")
         BigDecimal percentualSinalPadrao,
 
-        @NotNull(message = "Informe o valor do frete.")
-        @DecimalMin(value = "0.00", message = "O frete não pode ser negativo.")
-        @Digits(integer = 10, fraction = 2, message = "O frete deve ter no máximo 2 casas decimais.")
-        BigDecimal freteValor,
+        @NotNull(message = "Informe se o frete grátis está ligado.")
+        Boolean freteGratisAtivo,
 
-        @NotNull(message = "Informe o prazo do frete em dias úteis.")
-        @Min(value = 0, message = "O prazo do frete não pode ser negativo.")
-        @Max(value = 90, message = "O prazo do frete deve ser de no máximo 90 dias úteis.")
-        Integer fretePrazoDias,
+        @NotNull(message = "Informe a partir de quanto o frete é grátis.")
+        @DecimalMin(value = "0.00", message = "O valor não pode ser negativo.")
+        @Digits(integer = 10, fraction = 2, message = "O valor deve ter no máximo 2 casas decimais.")
+        BigDecimal freteGratisAcima,
+
+        // Tabela de reserva: uma linha por região (as 5, conferidas no ConfiguracaoService).
+        @NotNull(message = "Informe a tabela de frete de reserva.")
+        @Size(min = 5, max = 5, message = "Informe valor e prazo das 5 regiões.")
+        List<@Valid @NotNull(message = "Linha vazia.") FreteReservaItem> freteReserva,
 
         @NotNull(message = "Informe os dias de preparo da pronta entrega.")
         @Min(value = 0, message = "O preparo não pode ser negativo.")
@@ -97,4 +104,20 @@ public record ConfiguracaoRequisicao(
         @Max(value = 10080, message = "O prazo para pagamento deve ser de no máximo 7 dias (10080 minutos).")
         Integer expiracaoReservaMinutos
 ) {
+
+    public record FreteReservaItem(
+            @NotNull(message = "Informe a região.")
+            RegiaoFrete regiao,
+
+            @NotNull(message = "Informe o valor do frete.")
+            @DecimalMin(value = "0.00", message = "O frete não pode ser negativo.")
+            @Digits(integer = 10, fraction = 2, message = "O frete deve ter no máximo 2 casas decimais.")
+            BigDecimal valor,
+
+            @NotNull(message = "Informe o prazo em dias úteis.")
+            @Min(value = 0, message = "O prazo não pode ser negativo.")
+            @Max(value = 90, message = "O prazo deve ser de no máximo 90 dias úteis.")
+            Integer prazoDias
+    ) {
+    }
 }

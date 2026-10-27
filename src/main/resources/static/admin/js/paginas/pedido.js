@@ -64,7 +64,8 @@ function cartaoItens() {
                 el('td', {class: 'af-tabular text-end', texto: reais(i.precoUnitario)}),
                 el('td', {class: 'af-tabular text-end', texto: reais(i.subtotal)})))))),
         el('div', {class: 'd-flex justify-content-between'}, el('span', {class: 'af-subtitulo', texto: 'Produtos'}), el('span', {texto: reais(p.subtotal)})),
-        el('div', {class: 'd-flex justify-content-between'}, el('span', {class: 'af-subtitulo', texto: `Frete (${p.fretePrazoDias} dias úteis)`}), el('span', {texto: reais(p.freteValor)})),
+        el('div', {class: 'd-flex justify-content-between'}, el('span', {class: 'af-subtitulo', texto: `Frete (${p.fretePrazoDias} dias úteis)`}),
+            el('span', {texto: p.frete.gratis ? 'Grátis' : reais(p.freteValor)})),
         el('div', {class: 'd-flex justify-content-between fw-bold fs-3'}, el('span', {texto: 'Total'}), el('span', {texto: reais(p.total)}))));
 }
 
@@ -99,12 +100,30 @@ function cartaoEntrega() {
     return cartao('Entrega', el('div', {},
         el('p', {class: 'af-quebra mb-2', texto: enderecoTexto}),
         copiar,
+        dadosDoFrete(p.frete),
         el('div', {class: 'row mt-3'},
             el('div', {class: 'col-6'}, el('div', {class: 'af-subtitulo', texto: 'Entrega estimada até'}),
                 el('div', {class: 'fw-semibold', texto: data(p.dataEstimadaEntrega)})),
             el('div', {class: 'col-6'}, el('div', {class: 'af-subtitulo', texto: 'Produção / preparo'}),
                 el('div', {class: 'fw-semibold', texto: `${p.prazoProducaoDias} dia(s) útil(eis)`}))),
         formFrete));
+}
+
+const ORIGEM_FRETE = {
+    MELHOR_ENVIO: 'cotado no Melhor Envio',
+    TABELA_RESERVA: 'tabela de reserva (o Melhor Envio não respondeu)',
+    MANUAL: 'ajustado no painel',
+};
+
+/** Serviço escolhido e caixa usada na cotação: o que é preciso para emitir a etiqueta no Melhor Envio. */
+function dadosDoFrete(f) {
+    const cm = valor => Number(valor).toLocaleString('pt-BR', {maximumFractionDigits: 1});
+    return el('div', {class: 'mt-3'},
+        el('div', {class: 'af-subtitulo', texto: 'Frete escolhido'}),
+        el('div', {class: 'fw-semibold'}, f.servico, f.gratis ? el('span', {}, ' ', badge('grátis', 'green')) : null),
+        el('div', {class: 'af-subtitulo', texto: ORIGEM_FRETE[f.origem] || f.origem}),
+        f.pacote ? el('div', {class: 'af-subtitulo mt-1',
+            texto: `Caixa: ${cm(f.pacote.comprimentoCm)} × ${cm(f.pacote.larguraCm)} × ${cm(f.pacote.alturaCm)} cm, ${f.pacote.pesoGramas} g`}) : null);
 }
 
 function cartaoStatus() {

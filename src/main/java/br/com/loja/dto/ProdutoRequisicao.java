@@ -2,6 +2,7 @@ package br.com.loja.dto;
 
 import br.com.loja.model.Disponibilidade;
 import br.com.loja.model.OrigemModelo;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
@@ -22,6 +23,7 @@ import java.math.BigDecimal;
  * @param disponibilidade   opcional; padrão EM_ESTOQUE
  * @param prazoProducaoDias obrigatório se SOB_ENCOMENDA (conferido no ProdutoService)
  * @param origemModelo      opcional; padrão PROPRIO
+ * @param pesoEmbaladoGramas opcional, mas sem peso e medidas da embalagem o frete não é calculado
  */
 public record ProdutoRequisicao(
 
@@ -58,6 +60,25 @@ public record ProdutoRequisicao(
         @DecimalMin(value = "0.00", message = "O custo de embalagem não pode ser negativo.")
         @Digits(integer = 10, fraction = 2, message = "O custo de embalagem deve ter no máximo 2 casas decimais.")
         BigDecimal custoEmbalagem,
+
+        @Min(value = 1, message = "O peso deve ser de pelo menos 1 g.")
+        @Max(value = 30000, message = "O peso deve ser de no máximo 30000 g (30 kg).")
+        Integer pesoEmbaladoGramas,
+
+        @DecimalMin(value = "0.1", message = "O comprimento deve ser de pelo menos 0,1 cm.")
+        @DecimalMax(value = "200.0", message = "O comprimento deve ser de no máximo 200 cm.")
+        @Digits(integer = 3, fraction = 1, message = "Use no máximo 1 casa decimal (ex.: 12,5).")
+        BigDecimal embalagemComprimentoCm,
+
+        @DecimalMin(value = "0.1", message = "A largura deve ser de pelo menos 0,1 cm.")
+        @DecimalMax(value = "200.0", message = "A largura deve ser de no máximo 200 cm.")
+        @Digits(integer = 3, fraction = 1, message = "Use no máximo 1 casa decimal (ex.: 12,5).")
+        BigDecimal embalagemLarguraCm,
+
+        @DecimalMin(value = "0.1", message = "A altura deve ser de pelo menos 0,1 cm.")
+        @DecimalMax(value = "200.0", message = "A altura deve ser de no máximo 200 cm.")
+        @Digits(integer = 3, fraction = 1, message = "Use no máximo 1 casa decimal (ex.: 12,5).")
+        BigDecimal embalagemAlturaCm,
 
         OrigemModelo origemModelo,
 

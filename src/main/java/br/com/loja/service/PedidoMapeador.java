@@ -19,7 +19,8 @@ public class PedidoMapeador {
         return new PedidoPublicoResposta(p.getStatus(),
                 p.getItens().stream().map(i -> new PedidoPublicoResposta.Item(i.getProdutoNome(), i.getVarianteNome(),
                         i.getQuantidade(), i.getPrecoUnitario(), i.getSubtotal(), i.getDisponibilidade())).toList(),
-                p.getSubtotal(), p.getFreteValor(), p.getTotal(), p.getPrazoProducaoDias(), p.getFretePrazoDias(),
+                p.getSubtotal(), p.getFreteValor(), p.getFreteServico(), p.isFreteGratis(), p.getTotal(),
+                p.getPrazoProducaoDias(), p.getFretePrazoDias(),
                 p.getDataEstimadaEntrega(), p.getPagarAte(), p.getCodigoRastreio(), p.getEndereco().getCidade(),
                 p.getEndereco().getUf(),
                 p.getHistorico().stream().map(h -> new PedidoPublicoResposta.Etapa(h.getStatus(), h.getCriadoEm())).toList(),
@@ -34,7 +35,7 @@ public class PedidoMapeador {
                 new PedidoAdminResposta.Endereco(e.getCep(), e.getLogradouro(), e.getNumero(), e.getComplemento(),
                         e.getBairro(), e.getCidade(), e.getUf()),
                 p.getItens().stream().map(PedidoMapeador::paraItemAdmin).toList(),
-                p.getSubtotal(), p.getFreteValor(), p.getFretePrazoDias(), p.getPrazoProducaoDias(), p.getTotal(),
+                p.getSubtotal(), p.getFreteValor(), p.getFretePrazoDias(), frete(p), p.getPrazoProducaoDias(), p.getTotal(),
                 p.getDataEstimadaEntrega(), p.getPagarAte(), p.getCodigoRastreio(),
                 p.getHistorico().stream().map(h -> new PedidoAdminResposta.Historico(h.getStatus(), h.getAutor(),
                         h.getObservacao(), h.getCriadoEm())).toList(),
@@ -45,6 +46,14 @@ public class PedidoMapeador {
         int quantidade = p.getItens().stream().mapToInt(ItemPedido::getQuantidade).sum();
         return new PedidoResumoResposta(p.getId(), p.getStatus(), p.getClienteNome(), quantidade, p.getTotal(),
                 p.getPagarAte(), p.getCriadoEm());
+    }
+
+    private static PedidoAdminResposta.Frete frete(Pedido p) {
+        PedidoAdminResposta.Pacote pacote = p.getPacotePesoGramas() == null ? null
+                : new PedidoAdminResposta.Pacote(p.getPacotePesoGramas(), p.getPacoteComprimentoCm(),
+                p.getPacoteLarguraCm(), p.getPacoteAlturaCm());
+        return new PedidoAdminResposta.Frete(p.getFreteServico(), p.getFreteCodigo(), p.getFreteOrigem(),
+                p.isFreteGratis(), pacote);
     }
 
     private static PedidoAdminResposta.Item paraItemAdmin(ItemPedido i) {

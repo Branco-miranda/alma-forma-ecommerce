@@ -1,18 +1,17 @@
 package br.com.loja.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Resumo do checkout calculado no servidor.
+ * Resumo do checkout calculado no servidor. O frete (que depende do CEP) vem de POST /api/frete/cotar.
  *
- * @param prazoProducaoDias   dias úteis até a peça estar pronta para postar (o maior entre os itens)
- * @param prazoTotalDiasUteis produção + frete
- * @param dataEstimadaEntrega hoje + prazo total em dias úteis
+ * @param prazoProducaoDias dias úteis até a peça estar pronta para postar (o maior entre os itens)
+ * @param freteGratisAcima  valor de produtos a partir do qual o frete mais barato sai grátis (omitido se desligado)
  */
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public record ResumoCheckoutResposta(List<CarrinhoResposta.ItemConferido> itens, BigDecimal subtotal,
-                                     BigDecimal freteValor, int fretePrazoDias, int prazoProducaoDias,
-                                     int prazoTotalDiasUteis, LocalDate dataEstimadaEntrega, BigDecimal total,
-                                     boolean podeFinalizar) {
+                                     int prazoProducaoDias, BigDecimal freteGratisAcima, boolean podeFinalizar) {
 }

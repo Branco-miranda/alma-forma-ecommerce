@@ -176,6 +176,10 @@ public class ProdutoService {
         produto.setObservacoesPreparo(limpar(requisicao.observacoesPreparo()));
         produto.setTempoMontagemMin(requisicao.tempoMontagemMin() == null ? 0 : requisicao.tempoMontagemMin());
         produto.setCustoEmbalagem(requisicao.custoEmbalagem() == null ? BigDecimal.ZERO : requisicao.custoEmbalagem());
+        produto.setPesoEmbaladoGramas(requisicao.pesoEmbaladoGramas());
+        produto.setEmbalagemComprimentoCm(requisicao.embalagemComprimentoCm());
+        produto.setEmbalagemLarguraCm(requisicao.embalagemLarguraCm());
+        produto.setEmbalagemAlturaCm(requisicao.embalagemAlturaCm());
         produto.setOrigemModelo(requisicao.origemModelo() == null ? OrigemModelo.PROPRIO : requisicao.origemModelo());
         produto.setTipoLicenca(limpar(requisicao.tipoLicenca()));
         produto.setLinkModelo(limpar(requisicao.linkModelo()));

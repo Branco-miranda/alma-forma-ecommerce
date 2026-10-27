@@ -1,5 +1,6 @@
 package br.com.loja;
 
+import br.com.loja.frete.CacheDeCotacoes;
 import br.com.loja.service.LimitadorPorIp;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
@@ -10,6 +11,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
@@ -24,7 +27,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * exatamente a mesma configuração, então o Spring reaproveita o contexto (e o contêiner).
  *
  * <p>Antes de cada teste, o banco volta ao estado inicial (sem produtos, filamentos ou fila, e
- * configurações padrão da migração V3), para um teste não interferir no outro.
+ * configurações padrão das migrações), para um teste não interferir no outro.
+ *
+ * <p>O Melhor Envio é o {@link MelhorEnvioSimulado}: um servidor HTTP local que volta à resposta
+ * padrão (PAC R$ 25,00 em 7 dias; SEDEX R$ 41,90 em 3 dias) antes de cada teste.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -44,6 +50,17 @@ public abstract class TesteDeIntegracao {
     @Autowired
     private LimitadorPorIp limitadorPorIp;
 
+    @Autowired
+    private CacheDeCotacoes cacheDeCotacoes;
+
+    /** Um só para a suíte inteira (o contexto do Spring também é um só). */
+    protected static final MelhorEnvioSimulado MELHOR_ENVIO = MelhorEnvioSimulado.iniciar();
+
+    @DynamicPropertySource
+    static void apontarParaOSimulador(DynamicPropertyRegistry registro) {
+        registro.add("loja.frete.melhor-envio.url-sandbox", MELHOR_ENVIO::url);
+    }
+
     @BeforeEach
     void limparBanco() {
         // CASCADE apaga também imagens, peças, variantes, componentes e tudo o que pertence às encomendas.
@@ -54,9 +71,12 @@ public abstract class TesteDeIntegracao {
                        volume_profundidade_mm = 180.00, volume_altura_mm = 180.00, valor_hora_maquina = 1.50,
                        valor_hora_mao_de_obra = 20.00, percentual_falhas = 10.00, percentual_imposto = 6.00,
                        percentual_taxa = 5.00, margem_alvo = 30.00, percentual_sinal_padrao = 50.00,
-                       frete_valor = 25.00, frete_prazo_dias = 7, preparo_pronta_entrega_dias = 1,
-                       expiracao_reserva_minutos = 30
+                       preparo_pronta_entrega_dias = 1, expiracao_reserva_minutos = 30,
+                       frete_gratis_ativo = false, frete_gratis_acima = 200.00
                  WHERE id = 1""");
+        jdbcTemplate.update("UPDATE frete_reserva SET valor = 25.00, prazo_dias = 7");
+        MELHOR_ENVIO.reiniciar();
+        cacheDeCotacoes.limpar();
         // O limite por IP fica em memória; zera para um teste não esbarrar no limite de outro.
         limitadorPorIp.limpar();
     }
@@ -74,6 +94,7 @@ public abstract class TesteDeIntegracao {
         return idDe(postAdmin("/api/admin/produtos", produtoJson(nome, preco, "EM_ESTOQUE", null, null, 0, "0")), "$.id");
     }
 
+    /** Todo produto de teste já vem com embalagem para o frete: 300 g, 20 × 15 × 10 cm. */
     protected static String produtoJson(String nome, String preco, String disponibilidade, Integer prazo,
                                         String observacoes, int montagemMin, String embalagem) {
         return """
@@ -85,7 +106,11 @@ public abstract class TesteDeIntegracao {
                   "prazoProducaoDias": %s,
                   "observacoesPreparo": %s,
                   "tempoMontagemMin": %d,
-                  "custoEmbalagem": %s
+                  "custoEmbalagem": %s,
+                  "pesoEmbaladoGramas": 300,
+                  "embalagemComprimentoCm": 20,
+                  "embalagemLarguraCm": 15,
+                  "embalagemAlturaCm": 10
                 }
                 """.formatted(nome, preco, disponibilidade, prazo, observacoes == null ? "null" : "\"" + observacoes + "\"",
                 montagemMin, embalagem);

@@ -8,6 +8,7 @@ import br.com.loja.dto.CarrinhoResposta;
 import br.com.loja.dto.PedidoCriadoResposta;
 import br.com.loja.dto.PedidoRequisicao;
 import br.com.loja.dto.ResumoCheckoutResposta;
+import br.com.loja.frete.Pacote;
 import br.com.loja.model.Configuracao;
 import br.com.loja.model.Disponibilidade;
 import br.com.loja.model.Endereco;
@@ -32,7 +33,6 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -59,11 +59,12 @@ public class CheckoutService {
     private final LimitadorPorIp limitadorPorIp;
     private final PedidosProperties propriedades;
     private final FunilService funilService;
+    private final FreteService freteService;
 
     public CheckoutService(CarrinhoService carrinhoService, ConfiguracaoService configuracaoService,
                            VarianteRepository varianteRepository, PedidoRepository pedidoRepository,
                            ConsultaCep consultaCep, LimitadorPorIp limitadorPorIp, PedidosProperties propriedades,
-                           FunilService funilService) {
+                           FunilService funilService, FreteService freteService) {
         this.carrinhoService = carrinhoService;
         this.configuracaoService = configuracaoService;
         this.varianteRepository = varianteRepository;
@@ -72,28 +73,29 @@ public class CheckoutService {
         this.limitadorPorIp = limitadorPorIp;
         this.propriedades = propriedades;
         this.funilService = funilService;
+        this.freteService = freteService;
     }
 
-    /** Resumo para a tela de checkout: itens conferidos, frete, total e data estimada de entrega. */
+    /**
+     * Resumo para a tela de checkout: itens conferidos, valor dos produtos e prazo de produção. O frete
+     * depende do CEP e vem de POST /api/frete/cotar.
+     */
     @Transactional(readOnly = true)
     public ResumoCheckoutResposta resumo(List<CarrinhoRequisicao.Item> itens) {
         CarrinhoResposta carrinho = carrinhoService.conferir(new CarrinhoRequisicao(itens));
         Configuracao config = configuracaoService.atual();
         int producao = carrinho.itens().stream()
                 .filter(CarrinhoResposta.ItemConferido::disponivel)
-                .mapToInt(i -> prazoDeProducao(i.disponibilidade(), i.prazoProducaoDias(), config))
+                .mapToInt(i -> FreteService.prazoDeProducao(i.disponibilidade(), i.prazoProducaoDias(), config))
                 .max().orElse(0);
-        int prazoTotal = producao + config.getFretePrazoDias();
-        boolean temItens = carrinho.quantidadeItens() > 0;
-        BigDecimal frete = temItens ? config.getFreteValor() : BigDecimal.ZERO;
-        return new ResumoCheckoutResposta(carrinho.itens(), carrinho.total(), frete, config.getFretePrazoDias(), producao,
-                prazoTotal, DiasUteis.somar(EncomendaService.hoje(), prazoTotal), carrinho.total().add(frete),
-                carrinho.podeFinalizar());
+        return new ResumoCheckoutResposta(carrinho.itens(), carrinho.total(), producao,
+                config.isFreteGratisAtivo() ? config.getFreteGratisAcima() : null, carrinho.podeFinalizar());
     }
 
     /**
      * Cria o pedido e reserva o estoque NA MESMA TRANSAÇÃO: se faltar peça de qualquer item, nada é
-     * gravado e nenhuma reserva fica presa.
+     * gravado e nenhuma reserva fica presa. O frete é recalculado aqui (antes de reservar, para não
+     * segurar linhas travadas durante a consulta à transportadora).
      */
     @Transactional
     public PedidoCriadoResposta criar(PedidoRequisicao r, String ip) {
@@ -115,11 +117,13 @@ public class CheckoutService {
             throw new LimiteExcedidoException("Este e-mail já fez muitos pedidos nas últimas 24 horas. Fale conosco pelo WhatsApp.");
         }
 
+        Endereco endereco = endereco(r.endereco());
+        FreteService.FreteEscolhido frete = freteService.escolher(endereco.getCep(), r.itens(), r.freteOpcao().trim());
         Pedido pedido = new Pedido(gerarToken(), r.cliente().nome().trim(), email, r.cliente().whatsapp().trim(),
-                endereco(r.endereco()), Instant.now().plus(Duration.ofMinutes(config.getExpiracaoReservaMinutos())));
+                endereco, Instant.now().plus(Duration.ofMinutes(config.getExpiracaoReservaMinutos())));
 
         int producao = 0;
-        for (Map.Entry<String, Integer> item : agruparPorSku(r.itens()).entrySet()) {
+        for (Map.Entry<String, Integer> item : FreteService.agruparPorSku(r.itens()).entrySet()) {
             Variante variante = varianteRepository.findBySku(item.getKey())
                     .filter(v -> v.getProduto().getStatus() == StatusProduto.PUBLICADO)
                     .orElseThrow(() -> new ConflitoException(
@@ -137,12 +141,15 @@ public class CheckoutService {
                 reservado = quantidade;
             }
             pedido.adicionarItem(variante, quantidade, reservado);
-            producao = Math.max(producao, prazoDeProducao(produto.getDisponibilidade(), produto.getPrazoProducaoDias(), config));
+            producao = Math.max(producao, FreteService.prazoDeProducao(produto.getDisponibilidade(),
+                    produto.getPrazoProducaoDias(), config));
         }
 
-        int prazoTotal = producao + config.getFretePrazoDias();
-        pedido.definirEntrega(config.getFreteValor(), config.getFretePrazoDias(), producao,
-                DiasUteis.somar(EncomendaService.hoje(), prazoTotal));
+        Pacote pacote = frete.pacote();
+        pedido.registrarFrete(frete.servico(), frete.codigo(), frete.origem(), frete.gratis(), pacote.pesoGramas(),
+                pacote.comprimentoCm(), pacote.larguraCm(), pacote.alturaCm());
+        pedido.definirEntrega(frete.valor(), frete.prazoDias(), producao,
+                DiasUteis.somar(EncomendaService.hoje(), producao + frete.prazoDias()));
         pedidoRepository.save(pedido);
 
         Transacoes.aposCommit(() -> {
@@ -151,14 +158,6 @@ public class CheckoutService {
         });
         return new PedidoCriadoResposta(pedido.getToken(), pedido.getStatus(), pedido.getTotal(), pedido.getPagarAte(),
                 pedido.getDataEstimadaEntrega(), MENSAGEM);
-    }
-
-    /** Pronta entrega: dias de preparo (configuração). Sob encomenda: prazo de produção do produto. */
-    private static int prazoDeProducao(Disponibilidade disponibilidade, Integer prazoProduto, Configuracao config) {
-        if (disponibilidade == Disponibilidade.SOB_ENCOMENDA) {
-            return prazoProduto == null ? 0 : prazoProduto;
-        }
-        return config.getPreparoProntaEntregaDias();
     }
 
     /**
@@ -182,15 +181,6 @@ public class CheckoutService {
             log.warn("Consulta de CEP indisponível; usando cidade e estado digitados.");
         }
         return new Endereco(cep, logradouro, e.numero().trim(), ProdutoService.limpar(e.complemento()), bairro, cidade, uf);
-    }
-
-    /** O mesmo SKU repetido vira um item só (até 99 unidades). */
-    private static Map<String, Integer> agruparPorSku(List<CarrinhoRequisicao.Item> itens) {
-        Map<String, Integer> agrupados = new LinkedHashMap<>();
-        for (CarrinhoRequisicao.Item item : itens) {
-            agrupados.merge(item.sku().trim(), item.quantidade(), (a, b) -> Math.min(a + b, 99));
-        }
-        return agrupados;
     }
 
     private String gerarToken() {

@@ -111,6 +111,7 @@ public class PedidoService {
         if (pedido.getStatus() != StatusPedido.AGUARDANDO_PAGAMENTO) {
             throw new RegraDeNegocioException("O frete só pode ser ajustado antes do pagamento.");
         }
+        pedido.marcarFreteManual();
         pedido.definirEntrega(valor, prazoDias, pedido.getPrazoProducaoDias(),
                 DiasUteis.somar(EncomendaService.hoje(), pedido.getPrazoProducaoDias() + prazoDias));
         repository.flush();

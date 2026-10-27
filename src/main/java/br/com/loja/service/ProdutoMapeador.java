@@ -73,7 +73,9 @@ public class ProdutoMapeador {
         return new ProdutoAdminResposta(produto.getId(), produto.getNome(), produto.getSlug(), produto.getDescricao(),
                 produto.getPrecoVenda(), produto.getStatus(), produto.getDisponibilidade(),
                 produto.getPrazoProducaoDias(), produto.getObservacoesPreparo(), produto.getTempoMontagemMin(),
-                produto.getCustoEmbalagem(), produto.getOrigemModelo(), produto.getTipoLicenca(),
+                produto.getCustoEmbalagem(), produto.getPesoEmbaladoGramas(), produto.getEmbalagemComprimentoCm(),
+                produto.getEmbalagemLarguraCm(), produto.getEmbalagemAlturaCm(), produto.getOrigemModelo(),
+                produto.getTipoLicenca(),
                 produto.getLinkModelo(), produto.getCreditoAutor(), produto.getTempoImpressaoTotalMin(), pecas,
                 componentes, variantes, imagens, produto.getCriadoEm(), produto.getAtualizadoEm(),
                 avisos(produto, variantes, configuracao));
@@ -120,6 +122,11 @@ public class ProdutoMapeador {
                         + dimensoes(configuracao.getVolumeLarguraMm(), configuracao.getVolumeProfundidadeMm(),
                         configuracao.getVolumeAlturaMm()) + "). Confira a orientação ou divida a peça.");
             }
+        }
+
+        if (!produto.temDadosDeFrete()) {
+            avisos.add("Faltam o peso ou as medidas da embalagem: sem eles o frete não é calculado e o cliente "
+                    + "não consegue finalizar a compra deste produto.");
         }
 
         if (variantes.isEmpty()) {

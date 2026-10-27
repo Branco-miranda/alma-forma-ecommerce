@@ -1,12 +1,15 @@
 package br.com.loja.controller;
 
 import br.com.loja.cep.ConsultaCep;
+import br.com.loja.dto.CotacaoFreteRequisicao;
+import br.com.loja.dto.CotacaoFreteResposta;
 import br.com.loja.dto.PedidoCriadoResposta;
 import br.com.loja.dto.PedidoPublicoResposta;
 import br.com.loja.dto.PedidoRequisicao;
 import br.com.loja.dto.ResumoCheckoutRequisicao;
 import br.com.loja.dto.ResumoCheckoutResposta;
 import br.com.loja.service.CheckoutService;
+import br.com.loja.service.FreteService;
 import br.com.loja.service.PedidoService;
 import br.com.loja.service.excecao.CampoInvalidoException;
 import br.com.loja.service.excecao.RecursoNaoEncontradoException;
@@ -21,8 +24,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Rotas públicas do checkout (sem login; POSTs exigem o token CSRF): consulta de CEP, resumo com
- * frete e data estimada, criação do pedido e acompanhamento pelo token.
+ * Rotas públicas do checkout (sem login; POSTs exigem o token CSRF): consulta de CEP, resumo,
+ * cotação de frete, criação do pedido e acompanhamento pelo token.
  */
 @RestController
 public class CheckoutController {
@@ -30,11 +33,14 @@ public class CheckoutController {
     private final CheckoutService checkoutService;
     private final PedidoService pedidoService;
     private final ConsultaCep consultaCep;
+    private final FreteService freteService;
 
-    public CheckoutController(CheckoutService checkoutService, PedidoService pedidoService, ConsultaCep consultaCep) {
+    public CheckoutController(CheckoutService checkoutService, PedidoService pedidoService, ConsultaCep consultaCep,
+                              FreteService freteService) {
         this.checkoutService = checkoutService;
         this.pedidoService = pedidoService;
         this.consultaCep = consultaCep;
+        this.freteService = freteService;
     }
 
     /** Cidade, estado e (quando houver) rua e bairro do CEP. 404 se não existe; 503 se o serviço não respondeu. */
@@ -51,6 +57,12 @@ public class CheckoutController {
     @PostMapping("/api/checkout/resumo")
     public ResumoCheckoutResposta resumo(@Valid @RequestBody ResumoCheckoutRequisicao requisicao) {
         return checkoutService.resumo(requisicao.itens());
+    }
+
+    /** Opções de frete (serviço, preço, prazo e data estimada). Se o Melhor Envio falhar, vem a tabela de reserva. */
+    @PostMapping("/api/frete/cotar")
+    public CotacaoFreteResposta cotarFrete(@Valid @RequestBody CotacaoFreteRequisicao requisicao) {
+        return freteService.cotar(requisicao.cep(), requisicao.itens());
     }
 
     @PostMapping("/api/pedidos")

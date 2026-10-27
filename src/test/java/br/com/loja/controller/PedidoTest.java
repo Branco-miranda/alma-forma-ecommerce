@@ -281,7 +281,9 @@ class PedidoTest extends TesteDeIntegracao {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"valor\": 12.50, \"prazoDias\": 4}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(37.4)) // 24,90 + 12,50
-                .andExpect(jsonPath("$.fretePrazoDias").value(4));
+                .andExpect(jsonPath("$.fretePrazoDias").value(4))
+                .andExpect(jsonPath("$.frete.origem").value("MANUAL"))
+                .andExpect(jsonPath("$.frete.servico").value("Correios PAC"));
 
         mudarStatus(1, "PAGO").andExpect(status().isOk());
         mockMvc.perform(put("/api/admin/pedidos/1/frete").with(ADMIN).with(csrf())
@@ -313,16 +315,14 @@ class PedidoTest extends TesteDeIntegracao {
     }
 
     @Test
-    void resumoDoCheckoutMostraFreteTotalEDataEstimada() throws Exception {
+    void resumoDoCheckoutMostraProdutosEPrazoDeProducao() throws Exception {
+        // O frete depende do CEP: vem de /api/frete/cotar (ver FreteTest).
         mockMvc.perform(post("/api/checkout/resumo").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"itens\": [{\"sku\": \"VASO-TC\", \"quantidade\": 1}]}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.subtotal").value(44.9))
-                .andExpect(jsonPath("$.freteValor").value(25.0))
-                .andExpect(jsonPath("$.total").value(69.9))
                 .andExpect(jsonPath("$.prazoProducaoDias").value(1)) // preparo da pronta entrega
-                .andExpect(jsonPath("$.prazoTotalDiasUteis").value(8))
-                .andExpect(jsonPath("$.dataEstimadaEntrega").isString())
+                .andExpect(jsonPath("$.freteGratisAcima").doesNotExist()) // frete grátis desligado
                 .andExpect(jsonPath("$.podeFinalizar").value(true));
     }
 
@@ -399,7 +399,8 @@ class PedidoTest extends TesteDeIntegracao {
                         {"itens": %s,
                          "cliente": {"nome": "Ana Cliente", "email": "%s", "whatsapp": "(11) 91234-5678"},
                          "endereco": {"cep": "%s", "logradouro": "Rua das Flores", "numero": "100",
-                                      "bairro": "Centro", "cidade": "Cidade Digitada", "uf": "RJ"}%s}
+                                      "bairro": "Centro", "cidade": "Cidade Digitada", "uf": "RJ"},
+                         "freteOpcao": "me-1"%s}
                         """.formatted(itensJson, email, cep, extra)));
     }
 

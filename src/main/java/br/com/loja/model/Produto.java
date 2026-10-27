@@ -67,6 +67,20 @@ public class Produto {
     @Column(name = "custo_embalagem", nullable = false, precision = 12, scale = 2)
     private BigDecimal custoEmbalagem = BigDecimal.ZERO;
 
+    /** Peso do produto já embalado, em gramas (migração V7). Sem ele, o frete não é calculado. */
+    @Column(name = "peso_embalado_g")
+    private Integer pesoEmbaladoGramas;
+
+    /** Medidas da embalagem pronta, em cm. */
+    @Column(name = "embalagem_comprimento_cm", precision = 5, scale = 1)
+    private BigDecimal embalagemComprimentoCm;
+
+    @Column(name = "embalagem_largura_cm", precision = 5, scale = 1)
+    private BigDecimal embalagemLarguraCm;
+
+    @Column(name = "embalagem_altura_cm", precision = 5, scale = 1)
+    private BigDecimal embalagemAlturaCm;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "origem_modelo", nullable = false, length = 20)
     private OrigemModelo origemModelo = OrigemModelo.PROPRIO;
@@ -127,6 +141,12 @@ public class Produto {
     /** Tempo de impressão de uma unidade do produto: soma de tempo × quantidade de cada peça. */
     public int getTempoImpressaoTotalMin() {
         return pecas.stream().mapToInt(peca -> peca.getTempoImpressaoMin() * peca.getQuantidade()).sum();
+    }
+
+    /** true se tem peso e as três medidas da embalagem: o mínimo para cotar o frete. */
+    public boolean temDadosDeFrete() {
+        return pesoEmbaladoGramas != null && embalagemComprimentoCm != null && embalagemLarguraCm != null
+                && embalagemAlturaCm != null;
     }
 
     public Optional<ImagemProduto> getImagemPrincipal() {
@@ -247,6 +267,38 @@ public class Produto {
 
     public void setCustoEmbalagem(BigDecimal custoEmbalagem) {
         this.custoEmbalagem = custoEmbalagem;
+    }
+
+    public Integer getPesoEmbaladoGramas() {
+        return pesoEmbaladoGramas;
+    }
+
+    public void setPesoEmbaladoGramas(Integer pesoEmbaladoGramas) {
+        this.pesoEmbaladoGramas = pesoEmbaladoGramas;
+    }
+
+    public BigDecimal getEmbalagemComprimentoCm() {
+        return embalagemComprimentoCm;
+    }
+
+    public void setEmbalagemComprimentoCm(BigDecimal embalagemComprimentoCm) {
+        this.embalagemComprimentoCm = embalagemComprimentoCm;
+    }
+
+    public BigDecimal getEmbalagemLarguraCm() {
+        return embalagemLarguraCm;
+    }
+
+    public void setEmbalagemLarguraCm(BigDecimal embalagemLarguraCm) {
+        this.embalagemLarguraCm = embalagemLarguraCm;
+    }
+
+    public BigDecimal getEmbalagemAlturaCm() {
+        return embalagemAlturaCm;
+    }
+
+    public void setEmbalagemAlturaCm(BigDecimal embalagemAlturaCm) {
+        this.embalagemAlturaCm = embalagemAlturaCm;
     }
 
     public OrigemModelo getOrigemModelo() {

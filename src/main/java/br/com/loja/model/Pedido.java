@@ -64,6 +64,33 @@ public class Pedido {
     @Column(name = "frete_prazo_dias", nullable = false)
     private int fretePrazoDias;
 
+    /** Serviço escolhido no checkout (ex.: "Correios PAC"): é o que o admin compra no Melhor Envio. */
+    @Column(name = "frete_servico", nullable = false, length = 120)
+    private String freteServico;
+
+    @Column(name = "frete_codigo", nullable = false, length = 30)
+    private String freteCodigo;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "frete_origem", nullable = false, length = 20)
+    private OrigemFrete freteOrigem;
+
+    @Column(name = "frete_gratis", nullable = false)
+    private boolean freteGratis;
+
+    /** Caixa usada na cotação (migração V7), para emitir a etiqueta com os mesmos dados. */
+    @Column(name = "pacote_peso_g")
+    private Integer pacotePesoGramas;
+
+    @Column(name = "pacote_comprimento_cm", precision = 6, scale = 1)
+    private BigDecimal pacoteComprimentoCm;
+
+    @Column(name = "pacote_largura_cm", precision = 6, scale = 1)
+    private BigDecimal pacoteLarguraCm;
+
+    @Column(name = "pacote_altura_cm", precision = 6, scale = 1)
+    private BigDecimal pacoteAlturaCm;
+
     @Column(name = "prazo_producao_dias", nullable = false)
     private int prazoProducaoDias;
 
@@ -130,6 +157,25 @@ public class Pedido {
         this.total = subtotal.add(freteValor);
     }
 
+    /** Guarda qual frete foi escolhido e a caixa usada no cálculo. */
+    public void registrarFrete(String servico, String codigo, OrigemFrete origem, boolean gratis, int pesoGramas,
+                               BigDecimal comprimentoCm, BigDecimal larguraCm, BigDecimal alturaCm) {
+        this.freteServico = servico;
+        this.freteCodigo = codigo;
+        this.freteOrigem = origem;
+        this.freteGratis = gratis;
+        this.pacotePesoGramas = pesoGramas;
+        this.pacoteComprimentoCm = comprimentoCm;
+        this.pacoteLarguraCm = larguraCm;
+        this.pacoteAlturaCm = alturaCm;
+    }
+
+    /** O admin mudou valor ou prazo: o frete deixa de ser o cotado (o serviço continua o escolhido). */
+    public void marcarFreteManual() {
+        this.freteOrigem = OrigemFrete.MANUAL;
+        this.freteGratis = false;
+    }
+
     /**
      * Muda o status validando a transição e registra no histórico.
      *
@@ -190,6 +236,38 @@ public class Pedido {
 
     public int getFretePrazoDias() {
         return fretePrazoDias;
+    }
+
+    public String getFreteServico() {
+        return freteServico;
+    }
+
+    public String getFreteCodigo() {
+        return freteCodigo;
+    }
+
+    public OrigemFrete getFreteOrigem() {
+        return freteOrigem;
+    }
+
+    public boolean isFreteGratis() {
+        return freteGratis;
+    }
+
+    public Integer getPacotePesoGramas() {
+        return pacotePesoGramas;
+    }
+
+    public BigDecimal getPacoteComprimentoCm() {
+        return pacoteComprimentoCm;
+    }
+
+    public BigDecimal getPacoteLarguraCm() {
+        return pacoteLarguraCm;
+    }
+
+    public BigDecimal getPacoteAlturaCm() {
+        return pacoteAlturaCm;
     }
 
     public int getPrazoProducaoDias() {

@@ -59,12 +59,12 @@ public class Configuracao {
     @Column(name = "percentual_sinal_padrao", nullable = false, precision = 5, scale = 2)
     private BigDecimal percentualSinalPadrao;
 
-    /** Frete manual (migração V6): um valor e um prazo, em dias úteis, para todo o Brasil. */
-    @Column(name = "frete_valor", nullable = false, precision = 12, scale = 2)
-    private BigDecimal freteValor;
+    /** Frete grátis (migração V7): a opção mais barata sai de graça a partir deste valor de produtos. */
+    @Column(name = "frete_gratis_ativo", nullable = false)
+    private boolean freteGratisAtivo;
 
-    @Column(name = "frete_prazo_dias", nullable = false)
-    private int fretePrazoDias;
+    @Column(name = "frete_gratis_acima", nullable = false, precision = 12, scale = 2)
+    private BigDecimal freteGratisAcima;
 
     /** Dias úteis para embalar e postar um item de pronta entrega. */
     @Column(name = "preparo_pronta_entrega_dias", nullable = false)
@@ -187,20 +187,20 @@ public class Configuracao {
         this.percentualSinalPadrao = percentualSinalPadrao;
     }
 
-    public BigDecimal getFreteValor() {
-        return freteValor;
+    public boolean isFreteGratisAtivo() {
+        return freteGratisAtivo;
     }
 
-    public void setFreteValor(BigDecimal freteValor) {
-        this.freteValor = freteValor;
+    public void setFreteGratisAtivo(boolean freteGratisAtivo) {
+        this.freteGratisAtivo = freteGratisAtivo;
     }
 
-    public int getFretePrazoDias() {
-        return fretePrazoDias;
+    public BigDecimal getFreteGratisAcima() {
+        return freteGratisAcima;
     }
 
-    public void setFretePrazoDias(int fretePrazoDias) {
-        this.fretePrazoDias = fretePrazoDias;
+    public void setFreteGratisAcima(BigDecimal freteGratisAcima) {
+        this.freteGratisAcima = freteGratisAcima;
     }
 
     public int getPreparoProntaEntregaDias() {

@@ -14,7 +14,8 @@ import java.util.List;
  * Checkout como convidado (POST /api/pedidos): só o necessário para entregar. Preço, frete e total
  * NÃO vêm daqui: o servidor calcula tudo.
  *
- * @param website campo isca anti-robô (deve vir vazio)
+ * @param freteOpcao código da opção escolhida em POST /api/frete/cotar (ex.: "me-1"); o valor é recalculado
+ * @param website    campo isca anti-robô (deve vir vazio)
  */
 public record PedidoRequisicao(
 
@@ -29,6 +30,10 @@ public record PedidoRequisicao(
         @NotNull(message = "Informe o endereço de entrega.")
         @Valid
         EnderecoEntrega endereco,
+
+        @NotBlank(message = "Escolha uma opção de frete.")
+        @Size(max = 30, message = "Opção de frete inválida.")
+        String freteOpcao,
 
         String website
 ) {

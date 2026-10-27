@@ -14,6 +14,9 @@ AMS: uma cor por peça; produtos coloridos são montados com peças encaixadas).
 - **Etapa 4:** checkout como convidado, pedidos com reserva de estoque, status com histórico,
   acompanhamento por link, tela de pedidos no painel e funil de compra. O pagamento de verdade
   (Pix e cartão) vem na etapa 6; até lá o admin marca o pedido como pago.
+- **Etapa 5:** frete pelo Melhor Envio (começando no sandbox), com cache curto, tabela de reserva por
+  região quando o serviço falha, frete grátis opcional e recálculo do frete ao criar o pedido.
+  Etiquetas são emitidas à mão no painel do Melhor Envio; o pedido guarda o serviço, a caixa e o rastreio.
 
 ## Pré-requisitos
 
@@ -52,6 +55,11 @@ Spring Boot, e está no `.gitignore` (nunca deve ser versionado).
 | `IMAGENS_DIRETORIO`      | Pasta onde as fotos dos produtos são gravadas (padrão `./dados/imagens`) |
 | `IMAGENS_TAMANHO_MAXIMO` | Tamanho máximo de cada foto (padrão `5MB`)                        |
 | `COOKIE_SEGURO`          | `true` em produção (HTTPS): cookie de sessão só trafega com HTTPS |
+| `MELHOR_ENVIO_TOKEN`     | Token do Melhor Envio com a permissão `shipping-calculate` (ver *Frete* abaixo) |
+| `MELHOR_ENVIO_SANDBOX`   | `true` (padrão) = ambiente de testes do Melhor Envio; `false` = produção |
+| `MELHOR_ENVIO_CEP_ORIGEM`| CEP de onde as encomendas saem (8 números)                        |
+| `MELHOR_ENVIO_CONTATO`   | E-mail técnico que o Melhor Envio exige no cabeçalho `User-Agent` |
+| `MELHOR_ENVIO_SERVICOS`  | Opcional: IDs dos serviços aceitos, ex.: `1,2` (Correios PAC e SEDEX). Vazio = todos |
 
 Em produção, não use `.env`: defina essas mesmas variáveis no servidor. Variáveis reais do
 sistema têm prioridade sobre o `.env`.
@@ -137,12 +145,12 @@ A raiz do site (**http://localhost:8080**) é a vitrine; o painel fica sempre em
 | Tela | O que faz |
 |------|-----------|
 | **Início** | Pedidos aguardando pagamento, filamentos abaixo do mínimo, itens na fila e tempo total, encomendas novas e encomendas aguardando o cliente (aprovação ou sinal). |
-| **Pedidos** | Funil de compra dos últimos 30 dias e lista com filtro por status, busca (nome ou e-mail do cliente) e paginação. O detalhe mostra itens (com o que está reservado), endereço com botão *Copiar endereço*, ajuste do frete (só antes do pagamento), botões de status (só os permitidos), cliente com link do WhatsApp, rastreio e histórico. |
+| **Pedidos** | Funil de compra dos últimos 30 dias e lista com filtro por status, busca (nome ou e-mail do cliente) e paginação. O detalhe mostra itens (com o que está reservado), endereço com botão *Copiar endereço*, frete escolhido (serviço, origem e caixa com peso e medidas, para emitir a etiqueta), ajuste do frete (só antes do pagamento), botões de status (só os permitidos), cliente com link do WhatsApp, rastreio e histórico. |
 | **Produtos** | Lista com busca (nome, slug ou SKU), filtro por status e paginação. O formulário tem as abas **Dados**, **Peças**, **Variantes**, **Custo**, **Imagens** e **Origem do modelo**. Em Dados e em Custo, o custo de cada variante e a **margem do preço digitado** mudam enquanto você digita. |
 | **Filamentos** | Cadastro, estoque em gramas e **estoque mínimo** (padrão 250 g). |
 | **Produção** | Registrar peças prontas (mostra o filamento gasto ou o que falta) e a fila, com ordem ajustada pelos botões ↑ ↓. |
 | **Encomendas** | Lista com filtro por status. O detalhe mostra imagens, estimativa de custo, orçamento com link para o cliente, mudanças de status (só as permitidas), histórico e notas internas. |
-| **Configurações** | Parâmetros do custo, volume da impressora, % de sinal, frete fixo e prazos dos pedidos, prazo para pagar e nome da loja (só leitura, vem de `LOJA_NOME`). |
+| **Configurações** | Parâmetros do custo, volume da impressora, % de sinal, preparo da pronta entrega, prazo para pagar, frete grátis, tabela de frete de reserva por região e nome da loja (só leitura, vem de `LOJA_NOME`). |
 
 **Como foi feito:**
 
@@ -219,7 +227,7 @@ no painel (os do perfil `dev` começam em rascunho).
 | `/produtos.html` | Catálogo com **busca por nome** e paginação. Cada card mostra foto, nome, preço, disponibilidade e cores |
 | `/produto.html?slug=…` | Galeria, **escolha da cor** (cores esgotadas ficam desabilitadas), preço, disponibilidade (**"Pronta entrega"** ou **"Sob encomenda · produzido em até N dias"**), quantidade e botão **Comprar**. Tem também o aviso sobre as linhas da impressão 3D e o link "Pedir encomenda personalizada" |
 | `/carrinho.html` | Itens com preço e disponibilidade **conferidos pelo servidor**, + e −, remover, total e botão **Finalizar compra** (desabilitado se algum item estiver indisponível) |
-| `/checkout.html` | Compra como convidado: nome, e-mail, WhatsApp e endereço. O **CEP preenche cidade e estado** (e rua e bairro, se vazios) pela consulta do servidor. Os campos são validados enquanto você digita. O resumo mostra frete, total e a **data estimada de entrega** (produção + frete, em dias úteis) |
+| `/checkout.html` | Compra como convidado: nome, e-mail, WhatsApp e endereço. O **CEP preenche cidade e estado** (e rua e bairro, se vazios) pela consulta do servidor e **traz as opções de frete** (serviço, preço e data de chegada; a mais barata já vem marcada). Os campos são validados enquanto você digita. O resumo mostra frete, total e a **data estimada de entrega** (produção + frete, em dias úteis) |
 | `/pedido.html?token=…` | Acompanhamento do pedido: situação, prazo para pagar, código de rastreio, itens, valores, cidade de destino e histórico. Sem token, pede o link ou o código |
 | `/encomenda.html` | Formulário de encomenda personalizada, com até 3 imagens e campo isca. Vindo de um produto (`?produto=slug`), já leva o produto como base |
 | `/acompanhar.html?token=…` | Situação, orçamento, botões **Aprovar** e **Recusar**, e histórico. Sem token, pede o link ou o código |
@@ -312,6 +320,71 @@ Publique pelo menos um produto **em estoque** com peças prontas e um **sob enco
     *"Não temos peças prontas suficientes…"* e o resumo é atualizado.
 11. **Celular e console:** checkout e pedido sem rolagem para os lados; sem erros de CSP.
 
+## Roteiro manual de verificação do frete
+
+Configure o token do **sandbox** no `.env` (ver *Frete*) e preencha peso e medidas da embalagem dos
+produtos publicados (o perfil `dev` já cria valores fictícios).
+
+1. **Cotação:** no checkout, digite um CEP. Aparecem as opções (Correios/Jadlog do sandbox) com
+   preço e data; a mais barata vem marcada. Troque a opção: frete, total e data mudam no resumo.
+2. **Pedido:** finalize. No painel, o pedido mostra o serviço escolhido, *cotado no Melhor Envio* e
+   a caixa (peso e medidas). Use esses dados para emitir a etiqueta no painel do Melhor Envio e
+   informe o rastreio.
+3. **Reserva:** ponha um token inválido em `MELHOR_ENVIO_TOKEN` e reinicie. O checkout mostra
+   *"Entrega padrão"* com o valor da região e o aviso; o pedido sai com *tabela de reserva*.
+4. **Frete grátis:** em Configurações, ligue com um valor baixo. A opção mais barata aparece como
+   *Grátis*; as outras continuam com preço.
+5. **Sem peso:** apague o peso de um produto. No checkout aparece *"Não conseguimos calcular o
+   frete de …"* e o produto mostra o aviso no painel.
+
+## Frete (Melhor Envio)
+
+**Configurar (comece no sandbox):**
+
+1. Crie uma conta em https://sandbox.melhorenvio.com.br (cadastro simplificado, saldo fictício).
+2. No painel do sandbox, vá em **Gerenciar → Tokens**, crie um token com a permissão
+   `shipping-calculate` e coloque-o em `MELHOR_ENVIO_TOKEN` no `.env`.
+3. Preencha `MELHOR_ENVIO_CEP_ORIGEM` e `MELHOR_ENVIO_CONTATO` e reinicie. O log mostra
+   *"Frete: Melhor Envio no ambiente SANDBOX."*.
+4. Para produção: gere um token na conta real (o do sandbox **não** vale lá) e use
+   `MELHOR_ENVIO_SANDBOX=false`. No sandbox só aparecem Correios e Jadlog simulados.
+
+Sem token ou sem CEP de origem, o checkout funciona só com a tabela de reserva (o log avisa).
+
+**Cadastro do produto:** na aba *Dados*, preencha **peso (g) e medidas (cm) do produto já
+embalado**. Sem esses dados, a cotação e o pedido desse produto são recusados com a mensagem
+*"Não conseguimos calcular o frete de …"* (um frete chutado poderia sair muito abaixo do real), e o
+produto mostra um aviso no painel.
+
+**Como a cotação funciona** (`POST /api/frete/cotar`):
+
+1. Peso, medidas e preço saem do banco (o navegador manda só CEP, SKU e quantidade).
+2. **Regra da caixa** (vários itens): cada embalagem é deitada sobre a maior face (a menor medida
+   vira a altura) e as unidades são **empilhadas**. Peso = soma dos pesos; comprimento = o maior;
+   largura = a maior; altura = soma das alturas. No fim a maior medida vira o comprimento. É
+   conservadora: a caixa real costuma ser menor.
+3. O valor dos produtos vai como **valor declarado** (seguro), como você escolheu.
+4. Vai uma única caixa ao Melhor Envio. Serviços que não atendem o trecho são descartados. Vale o
+   `custom_price` / `custom_delivery_time`, que já incluem taxas e dias extras da sua conta.
+5. **Prazo mostrado** = maior prazo de produção dos itens (sob encomenda: prazo do produto; pronta
+   entrega: o *preparo da pronta entrega*) + prazo do frete, em dias úteis.
+6. **Cache** de 10 minutos por CEP + pacote (peso, medidas e valor, que mudam o preço). Só respostas
+   de sucesso entram no cache.
+7. **Falhou?** Tempo limite de 2 s para conectar e 4 s para responder. Se o Melhor Envio cair,
+   demorar, recusar o token ou não atender o CEP, aparece **"Entrega padrão"** com o valor e o prazo
+   da **tabela de reserva** da região do CEP, e o aviso *"Não conseguimos consultar as
+   transportadoras agora…"*. A região sai das faixas de CEP dos Correios, sem consultar nada.
+8. **Frete grátis** (desligado por padrão, em Configurações): a partir do valor de produtos
+   configurado, **só a opção mais barata** sai por R$ 0,00; as mais rápidas continuam com preço.
+
+**No pedido:** o checkout manda só o **código** da opção (`freteOpcao`, ex.: `me-1`). O servidor
+cota de novo (normalmente sai do cache) e usa o valor e o prazo que ele calcula. Se a opção não
+existir mais (ex.: o Melhor Envio caiu entre a cotação e o pedido, e a cotação não está no cache),
+a resposta é 409: o checkout cota de novo e o cliente escolhe outra, que pode ser a de reserva.
+
+**Etiqueta:** emitida à mão no painel do Melhor Envio. O detalhe do pedido no painel mostra o
+serviço escolhido e a caixa usada no cálculo (peso e medidas); depois, informe o rastreio.
+
 ## Endpoints
 
 ### Públicos (sem login)
@@ -330,8 +403,9 @@ Publique pelo menos um produto **em estoque** com peças prontas e um **sob enco
 | POST   | `/api/encomendas/{token}/aprovar`   | Cliente aprova o orçamento (exige CSRF) |
 | POST   | `/api/encomendas/{token}/recusar`   | Cliente recusa o orçamento (exige CSRF) |
 | GET    | `/api/cep/{cep}`                    | Rua, bairro, cidade e UF do CEP (consulta no ViaCEP feita pelo servidor); 400 se não tiver 8 números, 404 se não existir, 503 se o serviço estiver fora |
-| POST   | `/api/checkout/resumo`              | `{"itens": [...]}` → itens conferidos, frete, total, prazo de produção e data estimada (exige CSRF) |
-| POST   | `/api/pedidos`                      | Cria o pedido e reserva o estoque (exige CSRF); 201 com `token`, total, prazo para pagar e data estimada. 409 sem estoque, 429 acima do limite |
+| POST   | `/api/checkout/resumo`              | `{"itens": [...]}` → itens conferidos, valor dos produtos, prazo de produção e, se ligado, a partir de quanto o frete é grátis (exige CSRF) |
+| POST   | `/api/frete/cotar`                  | `{"cep", "itens": [{"sku", "quantidade"}]}` → `origem`, `aviso`, `opcoes` com `codigo`, `servico`, `preco`, `gratis`, prazos, data estimada e total (exige CSRF). 400 se um produto não tem peso/medidas |
+| POST   | `/api/pedidos`                      | Cria o pedido e reserva o estoque (exige CSRF); 201 com `token`, total, prazo para pagar e data estimada. 409 sem estoque ou com opção de frete que não existe mais, 429 acima do limite |
 | GET    | `/api/pedidos/{token}`              | Acompanhamento: status, itens, valores, data estimada, rastreio, cidade/UF e histórico |
 | POST   | `/api/funil`                        | `{"etapa": "PRODUTO_VISTO" \| "CARRINHO_ADICIONADO" \| "CHECKOUT_INICIADO"}` → 204 (exige CSRF) |
 
@@ -343,12 +417,13 @@ Corpo de `POST /api/pedidos`:
   "cliente": {"nome": "Maria Silva", "email": "maria@exemplo.com", "whatsapp": "(11) 91234-5678"},
   "endereco": {"cep": "01001000", "logradouro": "Praça da Sé", "numero": "100", "complemento": "",
                "bairro": "Sé", "cidade": "São Paulo", "uf": "SP"},
+  "freteOpcao": "me-1",
   "website": ""
 }
 ```
 
-Só SKU e quantidade vão no pedido: **preço, disponibilidade, frete e prazos são sempre calculados
-no servidor**, e qualquer `precoUnitario` enviado é ignorado. O acompanhamento público do pedido
+Só SKU, quantidade e o código do frete vão no pedido: **preço, disponibilidade, frete e prazos são
+sempre calculados no servidor**, e qualquer `precoUnitario` ou `freteValor` enviado é ignorado. O acompanhamento público do pedido
 não mostra e-mail, WhatsApp, rua, número, SKU nem o que está reservado.
 
 **A API pública nunca mostra** custo, margem, observações de preparo, origem/licença do modelo,
@@ -422,7 +497,7 @@ Corpo de criação/edição (só `nome` e `precoVenda` são obrigatórios):
 | GET/POST | `/api/admin/fila`                   | Fila com tempo estimado / adiciona `{"varianteId", "quantidade", "origem"}` (`ESTOQUE`, `ENCOMENDA` ou `PEDIDO`) no fim |
 | PUT    | `/api/admin/fila/ordem`               | `{"itemIds": [3, 1, 2]}` com todos os itens na nova ordem |
 | DELETE | `/api/admin/fila/{itemId}`            | Remove o item |
-| GET/PUT | `/api/admin/configuracoes`           | Parâmetros de custo, volume de impressão e % de sinal padrão das encomendas |
+| GET/PUT | `/api/admin/configuracoes`           | Parâmetros de custo, volume de impressão, % de sinal padrão, prazos dos pedidos, `freteGratisAtivo`, `freteGratisAcima` e `freteReserva` (as 5 regiões: `{"regiao", "valor", "prazoDias"}`) |
 
 **Encomendas personalizadas (admin)**
 
@@ -573,6 +648,8 @@ src/main/java/br/com/loja/
 ├── repository/        # Acesso ao banco (Spring Data JPA)
 ├── model/             # Entidades e valores calculados (Margem, CustoProducao)
 ├── armazenamento/     # Interface de armazenamento de imagens + implementação em disco local
+├── cep/               # Consulta de CEP (ViaCEP)
+├── frete/             # Cotação de frete (Melhor Envio), regra da caixa e cache das cotações
 └── config/            # Segurança, imagens, admin inicial e seed do perfil dev
 src/main/resources/
 ├── application.properties
@@ -726,6 +803,37 @@ src/main/resources/
 - **Textos provisórios:** a mensagem *"Vamos enviar os dados para pagamento…"* vale até o
   pagamento real (etapa 6).
 
+### Etapa 5 (frete com Melhor Envio)
+
+- **Token, CEP de origem e ambiente em variáveis de ambiente**; começa no **sandbox**
+  (`MELHOR_ENVIO_SANDBOX=true` é o padrão). O Melhor Envio exige o nome da aplicação e um e-mail
+  técnico no `User-Agent`, por isso existe `MELHOR_ENVIO_CONTATO`.
+- **Peso e medidas do produto embalado** são campos do produto (migração V7), opcionais no cadastro,
+  mas **obrigatórios para vender**: sem eles, cotação e pedido são recusados.
+- **Uma caixa só, pela regra de empilhar** (ver *Frete*), mandada como um único "produto" ao Melhor
+  Envio. Deixar o Melhor Envio montar os volumes daria caixas que você não usa.
+- **Valor dos produtos declarado como seguro** (você escolheu): frete um pouco mais caro, mas
+  extravio e avaria são cobertos pelo valor real.
+- **Prazo = maior prazo de produção + frete**, mantendo o preparo da pronta entrega (você escolheu).
+- **Tabela de reserva por região** (você escolheu), editável no painel; nasce com o antigo frete fixo
+  (R$ 25,00 / 7 dias) em todas as regiões, que **saiu das Configurações**. A região vem das faixas de
+  CEP dos Correios, para a reserva funcionar mesmo com ViaCEP e Melhor Envio fora do ar.
+- **Reserva também quando o Melhor Envio responde, mas nenhuma transportadora atende** o CEP, ou o
+  token é recusado (o log avisa para trocar o token): o checkout nunca trava.
+- **Frete grátis só na opção mais barata** (você escolheu), desligado por padrão, valor configurável
+  no painel (padrão R$ 200,00 quando ligado). Vale também para a reserva.
+- **Cache em memória** (como o limite por IP): 10 minutos, até 2000 cotações, zera ao reiniciar.
+  Sem biblioteca nova.
+- **Recálculo no pedido pelo código da opção**: o servidor cota de novo antes de reservar o estoque
+  (nenhuma linha fica travada durante a chamada HTTP). Opção sumida = 409, e o checkout cota de novo.
+- **Itens identificados pelo SKU** em `/api/frete/cotar`, como no carrinho e no pedido (a vitrine não
+  conhece IDs de variante).
+- **O pedido guarda serviço, código, origem do frete (Melhor Envio, reserva ou ajuste manual), se foi
+  grátis e a caixa usada**, para emitir a etiqueta à mão com os mesmos dados. Pedidos antigos ficam
+  como *"Frete fixo"*, sem caixa. Ajustar o frete no painel marca a origem como manual.
+- **Simulador do Melhor Envio nos testes**: um servidor HTTP do próprio JDK numa porta local
+  (`MelhorEnvioSimulado`). O cliente real é usado de ponta a ponta (cabeçalhos, JSON, tempo limite).
+
 ### Dependências e por que cada uma existe
 
 | Dependência                     | Motivo                                                       |
@@ -742,7 +850,7 @@ src/main/resources/
 | `spring-boot-testcontainers` (teste)        | Liga o contêiner do PostgreSQL ao Spring automaticamente |
 | `testcontainers-postgresql` (teste)         | Sobe o PostgreSQL em Docker durante os testes    |
 
-As etapas 3 e 2B não adicionaram nenhuma dependência Java. O painel (3A) usa o **Tabler 1.6.1
+As etapas 3, 2B, 4 e 5 não adicionaram nenhuma dependência Java. O painel (3A) usa o **Tabler 1.6.1
 (MIT)**, copiado para `static/admin/vendor/` (CSS e JS já compilados, sem Node.js nem etapa de build).
 
 ## Pendências conhecidas
@@ -756,8 +864,12 @@ As etapas 3 e 2B não adicionaram nenhuma dependência Java. O painel (3A) usa o
 - Licenças livres: muitas (ex.: Creative Commons **NC**) **proíbem uso comercial**, e outras
   (ex.: **BY**) exigem crédito visível ao autor. Hoje origem e crédito são só internos; confira
   a licença antes de vender e decida se o crédito deve aparecer na vitrine.
-- Frete (Melhor Envio) e pagamento (Pix e cartão via gateway, etapa 6) virão em etapas futuras;
-  hoje o sinal das encomendas e o pagamento dos pedidos são marcados à mão pelo admin.
+- Pagamento (Pix e cartão via gateway, etapa 6) virá numa etapa futura; hoje o sinal das
+  encomendas e o pagamento dos pedidos são marcados à mão pelo admin.
+- **Preencher peso e medidas da embalagem de todos os produtos** antes de abrir a loja (os já
+  cadastrados não têm; sem eles o produto não pode ser comprado).
+- Limite por IP na cotação de frete (hoje só o cache protege a cota do Melhor Envio contra abuso).
+- Medidas mínimas das transportadoras (ex.: Correios 16 × 11 × 2 cm): a caixa vai como cadastrada.
 - Feriados no cálculo da data estimada de entrega.
 - Avisar o cliente por e-mail ou WhatsApp quando o pedido muda de status (hoje ele acompanha pelo
   link).
