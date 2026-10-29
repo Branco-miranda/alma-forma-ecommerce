@@ -18,3 +18,9 @@ target/
 .classpath
 .project
 .settings/
+
+# Configuração do servidor de desenvolvimento do app (caminhos absolutos desta máquina)
+.claude/launch.json
+
+# Material de terceiros (prints de outros sites): fica só no computador, fora do repositório
+referencias/
