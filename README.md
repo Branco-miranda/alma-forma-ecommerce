@@ -24,6 +24,13 @@ AMS: uma cor por peça; produtos coloridos são montados com peças encaixadas).
   navegador fala só com a loja, que guarda o histórico, limita por conversa e por IP, repassa a pergunta ao
   agente com a chave e consulta a resposta. Posição estimada na fila e mensagens amigáveis para limite,
   fila cheia, agente fora do ar e erro.
+- **Etapa 8:** preparo para produção:
+  - segurança: bloqueio do login por e-mail e IP, troca de senha, cabeçalhos, CORS e limite de tamanho;
+  - imagens em serviço compatível com S3, com script de migração;
+  - Dockerfile com perfil `prod`, backup e restauração do banco;
+  - páginas legais em rascunho e dados da empresa no rodapé;
+  - anonimização dos dados de um cliente a pedido (LGPD);
+  - revisão de segurança e checklist de pré-lançamento.
 
 ## Pré-requisitos
 
@@ -73,6 +80,16 @@ Spring Boot, e está no `.gitignore` (nunca deve ser versionado).
 | `LOJA_URL_PUBLICA`       | Endereço público da loja (ex.: `https://almaforma.com.br`). Vira a URL de volta do cliente e, se for HTTPS, a URL do webhook (padrão `http://localhost:8080`) |
 | `AGENTE_URL`             | Endereço do agente de atendimento, sem barra no fim (o túnel até ele, ex.: `https://agente.seudominio.com`). Vazio = o chat responde que o atendimento está indisponível |
 | `AGENTE_KEY`             | A mesma `AGENTE_KEY` do `/etc/agente-ia.env` do servidor do agente (vai no cabeçalho `X-API-Key`) |
+| `IMAGENS_ARMAZENAMENTO`  | `local` (pasta `IMAGENS_DIRETORIO`, padrão em desenvolvimento) ou `s3` (padrão no perfil `prod`) |
+| `S3_ENDPOINT`            | API S3 do provedor (R2: `https://<conta>.r2.cloudflarestorage.com`; B2: `https://s3.<região>.backblazeb2.com`; AWS: vazio) |
+| `S3_REGIAO`              | Região (`auto` no R2) |
+| `S3_BUCKET_PUBLICO`      | Bucket das fotos de produtos (leitura pública liberada no provedor) |
+| `S3_BUCKET_PRIVADO`      | Bucket das imagens enviadas por clientes (nunca público) |
+| `S3_ACCESS_KEY` / `S3_SECRET_KEY` | Chave com permissão só nesses dois buckets |
+| `S3_URL_PUBLICA`         | Endereço público do bucket das fotos (domínio próprio ou do provedor); entra na CSP |
+| `S3_CAMINHO_NO_ENDERECO` | `true` para MinIO e compatíveis que exigem `endpoint/bucket/chave` (padrão `false`) |
+| `SPRING_PROFILES_ACTIVE` | `prod` em produção (o Dockerfile já liga); vazio ou `dev` no computador |
+| `FORWARDED_HEADERS`      | `framework` **só** atrás de proxy que sobrescreve o `X-Forwarded-For`; senão `none` (padrão) |
 
 Em produção, não use `.env`: defina essas mesmas variáveis no servidor. Variáveis reais do
 sistema têm prioridade sobre o `.env`.
@@ -592,6 +609,272 @@ Com o túnel até o agente funcionando e `AGENTE_URL`/`AGENTE_KEY` no `.env`:
 7. **Celular e console:** a janela não cobre os botões de compra e não rola para os lados; F12 → Console sem
    erros de CSP.
 
+## Produção
+
+### Segurança
+
+- **Login com bloqueio:** 5 senhas erradas seguidas para o mesmo e-mail, ou 20 do mesmo IP, em 15 minutos
+  bloqueiam aquele e-mail (ou IP) por 15 minutos, mesmo com a senha certa (429 *"Muitas tentativas de
+  login…"*). Conta também e-mails que não existem, com a mesma resposta. O bloqueio é conferido antes do
+  BCrypt. Configurável em `loja.seguranca.*`; em memória, como os outros limites.
+- **Troca de senha:** painel → *Minha conta* (`PUT /api/admin/eu/senha`). Exige a senha atual. Errar a atual
+  conta como tentativa de login errada. Nova senha: 8 a 72 bytes (o BCrypt ignora o que passa de 72),
+  diferente da atual e do e-mail. Troca também o ID da sessão.
+- **Cabeçalhos:**
+  - `Content-Security-Policy` (só scripts e estilos do próprio site; imagens também do bucket público);
+  - `X-Frame-Options: DENY` e `X-Content-Type-Options: nosniff`;
+  - `Referrer-Policy: strict-origin-when-cross-origin` e `Permissions-Policy` (sem câmera, microfone,
+    localização nem pagamento pelo navegador);
+  - `Strict-Transport-Security` de 1 ano nos acessos por HTTPS.
+- **Cookie:** `HttpOnly`, `SameSite=Lax`, e `Secure` sempre no perfil `prod`.
+- **CORS:** só `LOJA_URL_PUBLICA` pode chamar a API de outro endereço pelo navegador; outro site recebe 403.
+- **Tamanho:** corpo JSON de até 1 MB (acima, 413 sem ler); uploads seguem os limites de imagem (5 MB cada,
+  20 MB por envio); cabeçalhos de até 16 KB.
+
+### Imagens em serviço S3
+
+Use `IMAGENS_ARMAZENAMENTO=s3` (padrão no perfil `prod`). Funciona com qualquer serviço compatível com S3.
+
+**Dois buckets.** Vários provedores (ex.: Cloudflare R2) só tornam público o bucket inteiro, não uma pasta:
+
+- **público:** fotos de produtos (`produtos/…`), que o navegador baixa direto pelo `S3_URL_PUBLICA`, com
+  cache de 1 ano;
+- **privado:** imagens enviadas por clientes nas encomendas (`encomendas/…`), que só o admin vê, pela loja.
+
+**Exemplo com Cloudflare R2:**
+
+1. Crie os buckets `almaforma-fotos` e `almaforma-privado`.
+2. No `almaforma-fotos`, ative o acesso público (domínio `r2.dev` ou, melhor, um domínio seu, ex.:
+   `fotos.almaforma.com.br`) e use esse endereço em `S3_URL_PUBLICA`.
+3. Em *Manage API tokens*, crie um token **Object Read & Write** só para esses dois buckets.
+4. Preencha `S3_ENDPOINT=https://<ID-DA-CONTA>.r2.cloudflarestorage.com`, `S3_REGIAO=auto` e as chaves.
+
+O log mostra *"Imagens no S3: bucket público … e bucket privado …"*. Sem alguma variável, a aplicação não
+sobe e diz qual falta.
+
+**Migrar as imagens que já estão no disco** (uma vez, ao trocar):
+
+```bash
+scripts/migrar-imagens.sh
+```
+
+O script lê do banco as chaves de todas as imagens, copia da pasta `IMAGENS_DIRETORIO` para os buckets
+(pula o que já existe), mostra quantas copiou, quantas já estavam lá e quantas faltavam no disco, e encerra.
+Pode rodar de novo sem problema. O banco não muda (as chaves são as mesmas), e a pasta não é apagada:
+apague-a você depois de conferir a vitrine.
+
+### Deploy (Docker)
+
+O `Dockerfile` tem dois estágios:
+
+1. compila com o JDK;
+2. roda só com o JRE, como usuário sem privilégios (`loja`).
+
+O perfil `prod` já vem ligado, e um **healthcheck** consulta `/api/saude` a cada 30 s.
+
+```bash
+docker build -t alma-forma .
+```
+
+```bash
+docker run -d --name alma-forma --env-file producao.env -p 8080:8080 alma-forma
+```
+
+O `producao.env` (nunca versionado) leva as variáveis da tabela do início, com `DB_URL` do banco de
+produção, `LOJA_URL_PUBLICA` em HTTPS e as `S3_*`. Na maioria das hospedagens (Render, Railway, Fly.io,
+Cloud Run), elas são cadastradas no painel do serviço, que constrói a imagem pelo `Dockerfile`.
+
+**O perfil `prod`:**
+
+- não sobe sem `LOJA_URL_PUBLICA` em HTTPS e sem cookie seguro;
+- avisa no log se faltar Mercado Pago, agente ou armazenamento externo;
+- esconde detalhes dos erros;
+- desliga graciosamente (termina as requisições em andamento).
+
+Atrás do proxy da hospedagem, configure `FORWARDED_HEADERS=framework` **só** se ele sobrescrever o
+`X-Forwarded-For` (senão o limite por IP valeria para todos juntos, ou o cliente forjaria o IP).
+
+Testado em 29/10/2026: a imagem subiu em `prod` contra o banco local, ficou *healthy*, rodou como `loja`
+(uid 100), mandou os cabeçalhos de segurança e o cookie com `Secure`.
+
+### Backup e restauração do banco
+
+```bash
+scripts/backup-banco.sh
+```
+
+O backup:
+
+- usa `pg_dump` em formato *custom* (comprimido) e grava em `backups/loja-AAAAMMDD-HHMMSS.dump`;
+- confere se o arquivo é legível e guarda os 14 mais recentes (`BACKUP_MANTER`);
+- só ganha o nome final depois de completo.
+
+A conexão vem de `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` e `PGDATABASE`; sem elas, do `.env` (banco do
+docker compose). Sem `pg_dump` instalado, o script usa o do PostgreSQL 17 num contêiner temporário.
+
+```bash
+scripts/restaurar-banco.sh backups/loja-20261029-013954.dump
+```
+
+Restaura num banco **novo** (`loja_restaurada`), sem tocar no da loja, e mostra a contagem de produtos,
+pedidos, encomendas, imagens e a versão das migrações, para comparar. Para substituir o banco da loja de
+verdade (pare a aplicação antes; pede para digitar `SUBSTITUIR`):
+
+```bash
+scripts/restaurar-banco.sh backups/loja-20261029-013954.dump --substituir
+```
+
+**Testado em 29/10/2026**, no banco do docker compose:
+
+1. o backup gerou o arquivo (84 KB, 24 tabelas com dados);
+2. a restauração em `loja_restaurada` deu as mesmas contagens do banco original;
+3. `--substituir`, apontado para a cópia: cancelou com outra resposta e restaurou com `SUBSTITUIR`.
+
+**Em produção:**
+
+- rode o backup todo dia (cron da hospedagem ou do servidor) e copie o arquivo para fora do servidor
+  (outro provedor, ou um bucket privado só para backups);
+- teste uma restauração por mês;
+- se o banco for gerenciado (Render, Neon, Supabase…), ative também o backup do provedor.
+
+O arquivo tem todos os dados dos clientes: acesso restrito, nunca no git (`backups/` está no `.gitignore`).
+
+### Privacidade (LGPD)
+
+**Dados coletados (o mínimo para cada finalidade):**
+
+| Onde | O quê | Por quê |
+|------|-------|---------|
+| Pedido | nome, e-mail, WhatsApp, endereço | contato e entrega (o telefone vai na etiqueta) |
+| Encomenda | nome, e-mail, WhatsApp, descrição, imagens | orçamento e produção |
+| Chat | texto das perguntas e respostas | continuar a conversa (apagado em 90 dias) |
+
+A loja **não guarda**:
+
+- CPF ou dados de cartão (o pagamento é na página do Mercado Pago);
+- IP no banco (só em memória, por uma hora, para os limites);
+- cookies de rastreamento.
+
+O funil só conta etapas, sem identificar ninguém, e os logs não têm e-mail, telefone nem CPF.
+
+**Pedido do cliente para apagar os dados:** painel → *Privacidade*. Busque pelo e-mail: aparecem os pedidos,
+as encomendas, as imagens e as conversas do chat com aquele e-mail escrito. Com nada em andamento,
+*Anonimizar*:
+
+- **pedidos e encomendas ficam**, sem nome, e-mail, WhatsApp, endereço (ficam cidade e UF), rastreio,
+  descrição, personalização e observações (valores, itens, datas e pagamentos continuam para a contabilidade);
+- **notas internas e imagens de referência são apagadas** (as imagens também do disco ou do bucket);
+- **conversas do chat** com o e-mail escrito são apagadas (as outras não têm como ser ligadas ao cliente e
+  somem em 90 dias);
+- o **token muda**: o link de acompanhamento antigo para de funcionar;
+- fica um **registro do atendimento** (quando, quem, quantos de cada), sem o e-mail.
+
+Com pedido ou encomenda em andamento, a anonimização é recusada (409): conclua ou cancele antes, porque a
+entrega precisa do nome e do endereço.
+
+### Páginas legais (rascunho)
+
+| Página | Conteúdo |
+|--------|----------|
+| `/privacidade.html` | Política de privacidade: dados, finalidades, bases legais, compartilhamento (Mercado Pago, Melhor Envio, ViaCEP, Anthropic, hospedagem), prazos, direitos do titular |
+| `/termos.html` | Termos de uso: compras, preços, pagamento, entrega, chat automático |
+| `/trocas.html` | Arrependimento em 7 dias, defeitos, o que não é defeito, trocas |
+| `/encomendas-e-prazos.html` | Prazos de produção, orçamento, sinal, cancelamento de personalizados, cuidados com o PLA |
+
+**São rascunhos para revisar com advogado ou contador.** Cada página:
+
+- mostra um aviso visível de *"Rascunho em revisão"*;
+- tem trechos entre `[colchetes]` para decidir ou preencher.
+
+O texto fica no próprio HTML, para editar sem mexer em código. Os dados da empresa entram sozinhos, vindos
+de *Configurações → Dados da empresa* (razão social, CNPJ, e-mail, WhatsApp e endereço), como no rodapé de
+todas as páginas. O CNPJ é validado, inclusive no formato alfanumérico novo da Receita. O checkout e o
+formulário de encomenda têm links para as páginas.
+
+### Revisão de segurança (29/10/2026)
+
+**Conferido e sem problema:**
+
+- **Injeção de SQL:** as consultas usam parâmetros (JPQL e `JdbcTemplate` com `?`); as buscas com LIKE
+  escapam `%` e `_`; nenhum SQL é montado com texto do usuário.
+- **XSS:**
+  - nenhum `innerHTML`, `insertAdjacentHTML`, `eval` ou `document.write` na vitrine e no painel;
+  - todo texto da API entra como `textContent`, e links passam por `urlSegura`;
+  - a CSP bloqueia scripts e estilos de fora e inline.
+- **CSRF:** token exigido em todo POST/PUT/DELETE, mais cookie `SameSite=Lax`. A única exceção é o webhook,
+  que confere a assinatura em tempo constante e só diz qual pagamento consultar na API do Mercado Pago.
+- **Acesso a pedidos de outros clientes:** o acompanhamento público só existe por tokens aleatórios de 256
+  bits (pedido, encomenda, conversa do chat, mensagem do chat) e não mostra e-mail, telefone nem endereço
+  completo. `/api/admin/**` exige o papel de admin. A rota de imagem confere se a imagem é daquela encomenda.
+  Toda rota nova de `/api/**` é negada por padrão.
+- **Outros:**
+  - sem redirecionamento aberto (o login só volta para `/admin/`);
+  - sem *path traversal* nas chaves de imagem (disco e S3);
+  - uploads conferidos pelos primeiros bytes (sem SVG);
+  - login sem revelar quais e-mails existem;
+  - erros sem detalhes internos;
+  - nenhum segredo no código.
+
+**Corrigido nesta etapa:**
+
+- força bruta no login;
+- cabeçalhos de segurança explícitos;
+- CORS;
+- limite de tamanho;
+- cookie seguro em produção.
+
+**Encontrado e ainda aberto:**
+
+| Gravidade | O quê | Sugestão |
+|-----------|-------|----------|
+| Média | Fotos são guardadas com os **metadados EXIF**, que podem ter a **localização GPS** de onde foram tiradas (fotos de produtos são públicas; as dos clientes, privadas) | Remover os metadados no upload, ou tirar as fotos com a localização desligada |
+| Média | **Trocar a senha não encerra as outras sessões** abertas (continuam até 30 min sem uso) | Registro de sessões do Spring Session, ou data da troca conferida a cada requisição |
+| Média | **Sem limite por IP** em `/api/cep` e `/api/frete/cotar`: um robô pode gastar a cota do ViaCEP e do Melhor Envio (o cache só ajuda com o mesmo CEP) | Limite por IP como o das encomendas |
+| Baixa | Cada visitante que pede o token CSRF ganha uma **sessão em memória**; um robô pode criar muitas | Limite de requisições no proxy/CDN, ou token CSRF em cookie |
+| Baixa | **Admin sem segundo fator** (2FA) | TOTP (app autenticador) no login do painel |
+| Baixa | Limites e bloqueios **em memória**: zeram ao reiniciar e não valem entre várias instâncias | Ok com 1 instância; com mais, levar para o banco ou Redis |
+| Info | Sem **varredura automática de dependências** vulneráveis | Dependabot (GitHub) ou OWASP Dependency-Check |
+| Info | Webhook sem tolerância de horário (repetição de aviso antigo) | Sem impacto: o status vem sempre da API (já documentado na etapa 6) |
+
+## Checklist de pré-lançamento
+
+**Empresa e textos**
+
+- [ ] Revisar com advogado/contador as 4 páginas legais, preencher os `[colchetes]` e tirar o aviso de
+  rascunho (`div.legal-rascunho`).
+- [ ] Definir o prazo de guarda dos pedidos com o contador e escrevê-lo na política de privacidade.
+- [ ] Preencher *Configurações → Dados da empresa* (razão social, CNPJ, e-mail, WhatsApp, endereço).
+- [ ] Revisar os textos provisórios da vitrine (faixa, banner, selos, perguntas frequentes).
+- [ ] Definir o encarregado de dados (ou confirmar a dispensa para pequeno porte).
+
+**Infraestrutura**
+
+- [ ] Hospedagem com HTTPS e domínio próprio; `LOJA_URL_PUBLICA` com `https://`.
+- [ ] Banco PostgreSQL gerenciado (ou com backup do provedor) e `DB_URL`/`DB_USUARIO`/`DB_SENHA` fortes.
+- [ ] Buckets S3 (público e privado), `S3_*` preenchidos e `scripts/migrar-imagens.sh` rodado, se já houver fotos.
+- [ ] `FORWARDED_HEADERS` conforme o proxy da hospedagem (conferir que o limite por IP vê o IP real).
+- [ ] Backup diário agendado, cópia fora do servidor e **uma restauração de teste** feita.
+- [ ] Healthcheck da hospedagem apontando para `/api/saude`.
+
+**Contas e chaves**
+
+- [ ] Mercado Pago em produção (`MERCADO_PAGO_TESTE=false`), webhook com a URL HTTPS e a assinatura.
+- [ ] Compra de teste completa com Pix e cartão (ver *O que assumi* da etapa 6).
+- [ ] Melhor Envio com token de produção (`MELHOR_ENVIO_SANDBOX=false`) e CEP de origem.
+- [ ] Túnel até o agente, `AGENTE_URL`/`AGENTE_KEY`, e `NOME_LOJA`/`CONTATO_HUMANO`/`faq.yaml` no agente.
+- [ ] Senha do admin forte e trocada no painel (não usar a do `.env` de desenvolvimento); `ADMIN_SENHA`
+  removida das variáveis depois da primeira subida.
+- [ ] Nunca ativar o perfil `dev` em produção.
+
+**Catálogo e testes finais**
+
+- [ ] Peso e medidas da embalagem em todos os produtos; licenças dos modelos conferidas.
+- [ ] `./mvnw test` passando.
+- [ ] Rodar os roteiros manuais do painel, da vitrine, dos pedidos, do frete, do pagamento e do chat no
+  endereço de produção.
+- [ ] Console do navegador sem erros de CSP; teste no celular.
+- [ ] Decidir os itens abertos da revisão de segurança (principalmente EXIF e limite no CEP/frete).
+
 ## Endpoints
 
 ### Públicos (sem login)
@@ -599,7 +882,7 @@ Com o túnel até o agente funcionando e `AGENTE_URL`/`AGENTE_KEY` no `.env`:
 | Método | Rota                                | Descrição |
 |--------|-------------------------------------|-----------|
 | GET    | `/api/saude`                        | 200 `{"status":"ok"}` |
-| GET    | `/api/loja`                         | `{"nome": "Alma Forma"}` (vem de `LOJA_NOME`) |
+| GET    | `/api/loja`                         | `{"nome", "razaoSocial", "cnpj", "email", "whatsapp", "endereco"}`: nome de `LOJA_NOME` e dados da empresa das Configurações (vazios são omitidos; CNPJ formatado) |
 | GET    | `/api/produtos?busca=&pagina=0&tamanho=20` | Só `PUBLICADO`, mais recentes primeiro; `busca` procura no nome (e no slug/SKU); tamanho máximo 100 |
 | POST   | `/api/carrinho/conferir`            | `{"itens": [{"sku", "quantidade"}]}` → preço, disponibilidade e total do banco (exige CSRF) |
 | GET    | `/api/produtos/{slug}`              | Detalhe com variantes; rascunho ou inexistente → 404 |
@@ -651,7 +934,16 @@ peças, filamentos ou componentes. Do estoque:
 
 ### Admin (exigem login; POST/PUT/DELETE exigem também o cabeçalho CSRF)
 
-**Sessão:** `POST /api/auth/logout` (204) e `GET /api/admin/eu` (admin logado).
+**Sessão:** `POST /api/auth/logout` (204), `GET /api/admin/eu` (admin logado) e `PUT /api/admin/eu/senha`
+(`{"senhaAtual", "novaSenha"}` → 204; 400 com o campo; 429 depois de 5 senhas atuais erradas).
+
+**Empresa e privacidade**
+
+| Método | Rota | Descrição |
+|--------|------|-----------|
+| PUT    | `/api/admin/configuracoes/empresa` | `{"razaoSocial", "cnpj", "email", "whatsapp", "endereco"}` (todos opcionais; vazio apaga) → dados públicos da loja. CNPJ numérico ou alfanumérico, conferido pelos dígitos |
+| GET    | `/api/admin/privacidade?email=` | Pedidos, encomendas (com `emAndamento`), imagens e conversas ligados ao e-mail; `podeAnonimizar` |
+| POST   | `/api/admin/privacidade/anonimizar` | `{"email"}` → `{pedidos, encomendas, imagens, conversas}` alterados; 409 se houver algo em andamento |
 
 **Produtos**
 
@@ -811,12 +1103,10 @@ Os avisos só saem depois que a transação foi gravada.
   O formato é conferido pelos **primeiros bytes do arquivo**. Formato inválido → 415; grande demais → 413.
 - A primeira imagem vira a principal; removendo a principal, a próxima da ordem assume.
 
-> ⚠️ **Em produção será preciso trocar o armazenamento de imagens.** A implementação atual
-> (`ArmazenamentoLocalImagens`) grava as fotos no disco do servidor. Em boa parte das hospedagens
-> (contêineres, PaaS como Render, Railway, Heroku, Fly.io) **o disco é apagado a cada deploy ou
-> reinício**, e as fotos sumiriam. Crie outra implementação de `ArmazenamentoImagens` (ex.: Amazon
-> S3, Cloudflare R2, Backblaze B2) antes de ir para produção. Nenhum service, controller ou tabela
-> precisa mudar.
+> ⚠️ **Em produção, use o armazenamento S3** (`IMAGENS_ARMAZENAMENTO=s3`, padrão no perfil `prod`; ver
+> *Imagens em serviço S3*). O disco local (`ArmazenamentoLocalImagens`) serve para desenvolvimento: em boa
+> parte das hospedagens (contêineres, PaaS como Render, Railway, Heroku, Fly.io) **o disco é apagado a cada
+> deploy ou reinício**, e as fotos sumiriam.
 
 ### Como o futuro front-end fará o login (JavaScript puro)
 
@@ -867,17 +1157,20 @@ src/main/java/br/com/loja/
 ├── service/           # Regras de negócio; CalculadoraDeCusto; excecao/ = erros de negócio
 ├── repository/        # Acesso ao banco (Spring Data JPA)
 ├── model/             # Entidades e valores calculados (Margem, CustoProducao)
-├── armazenamento/     # Interface de armazenamento de imagens + implementação em disco local
+├── armazenamento/     # Interface de armazenamento de imagens: disco local, S3 e a migração entre eles
 ├── cep/               # Consulta de CEP (ViaCEP)
 ├── frete/             # Cotação de frete (Melhor Envio), regra da caixa e cache das cotações
 ├── pagamento/         # Interface GatewayPagamento + Mercado Pago (Checkout Pro) e assinatura do webhook
 ├── chat/              # Interface AgenteAtendimento + cliente HTTP do agente de IA
-└── config/            # Segurança, imagens, admin inicial e seed do perfil dev
+└── config/            # Segurança, imagens, admin inicial, seed do perfil dev e verificação de produção
 src/main/resources/
 ├── application.properties
+├── application-prod.properties  # Perfil de produção (cookie seguro, S3, erros sem detalhes)
 ├── db/migration/      # Migrações Flyway (V1, V2, V3...) — nunca edite uma já aplicada
-└── static/            # Vitrine: páginas HTML, css/loja.css, img/ e js/loja/ (módulos)
+└── static/            # Vitrine: páginas HTML (inclusive as legais), css/loja.css, img/ e js/loja/ (módulos)
     └── admin/         # Painel administrativo (HTML, CSS, JS em módulos, Tabler em vendor/)
+scripts/               # Backup e restauração do banco, migração das imagens para o S3
+Dockerfile             # Imagem de produção (dois estágios, usuário sem privilégios, healthcheck)
 ```
 
 ## Decisões importantes
@@ -1144,6 +1437,38 @@ src/main/resources/
 - **Simulador do agente nos testes** (`AgenteSimulado`), no mesmo modelo do Melhor Envio: servidor HTTP do JDK
   com o contrato do agente real (chave, 202/429/401/404, resultados por ID, demora).
 
+### Etapa 8 (preparo para produção)
+
+- **SDK oficial da AWS para o S3** (você escolheu), e não assinatura própria: a assinatura SigV4 é fácil de
+  errar, e o SDK é mantido pela AWS. Versão 2.55.16 (de 13/10/2026), sem os clientes HTTP Apache e Netty: usa
+  o do JDK. Checksums só quando exigidos, porque os padrões novos do SDK não são aceitos por todos os
+  compatíveis (R2, B2).
+- **Fotos de produtos pela URL pública do bucket** (você escolheu): sem gastar banda do servidor. Por isso o
+  endereço do bucket entra no `img-src` da CSP.
+- **Dois buckets (público e privado)**, e não um com pastas, porque o R2 e outros só tornam público o
+  bucket inteiro: as imagens dos clientes nunca podem ficar acessíveis.
+- **Migração pela própria aplicação** (`scripts/migrar-imagens.sh`, que liga uma rotina e encerra), e não um
+  script à parte: usa as mesmas chaves do banco e o mesmo cliente S3 da produção.
+- **Testes do S3 com o Adobe S3Mock** em Docker. O plano era o MinIO, mas a imagem dele deixou de ser
+  pública no Docker Hub.
+- **Bloqueio do login em memória**, como os outros limites (uma instância só). Conta e-mail e IP
+  separados: o e-mail protege uma conta contra muitos IPs, o IP protege contra um robô testando muitos e-mails.
+- **Senha atual errada na troca conta como tentativa de login**, senão a troca viraria uma porta para
+  adivinhar a senha.
+- **Dados da empresa nas Configurações do painel** (você escolheu), e não em variáveis de ambiente:
+  migração V10, rota própria (`PUT /api/admin/configuracoes/empresa`) para não mexer no formulário de custos.
+- **CNPJ alfanumérico aceito** (formato da Receita a partir de julho de 2026), com o mesmo cálculo do dígito.
+- **Anonimizar, e não apagar** (você escolheu): pedidos e encomendas ficam para a contabilidade, sem dados
+  pessoais. É recusada com algo em andamento. O registro do atendimento não guarda o e-mail.
+- **Páginas legais em HTML estático**, com os dados da empresa preenchidos pela API: o texto pode ser
+  editado depois da revisão jurídica sem mexer em JavaScript. Ficam com o aviso de rascunho até a revisão.
+- **Perfil `prod` que se recusa a subir** sem HTTPS na URL pública e sem cookie seguro: melhor falhar no
+  deploy do que vender assim.
+- **Testes fora do `docker build`** (`-DskipTests`): eles precisam de Docker (Testcontainers), que não
+  existe dentro do build. Rode `./mvnw test` antes de publicar.
+- **Backup com `pg_dump` em contêiner** quando não há `pg_dump` instalado (o caso do Windows): mesma versão
+  do servidor (17). Restauração num banco novo por padrão, para nunca apagar a loja por engano.
+
 ### Dependências e por que cada uma existe
 
 | Dependência                     | Motivo                                                       |
@@ -1159,15 +1484,17 @@ src/main/resources/
 | `spring-boot-starter-security-test` (teste) | Simular admin logado e token CSRF nos testes     |
 | `spring-boot-testcontainers` (teste)        | Liga o contêiner do PostgreSQL ao Spring automaticamente |
 | `testcontainers-postgresql` (teste)         | Sobe o PostgreSQL em Docker durante os testes    |
+| `software.amazon.awssdk:s3` + `url-connection-client` | Imagens em serviço compatível com S3 (etapa 8), com o cliente HTTP do JDK |
 
-As etapas 3, 2B, 4, 5, 6 e 7 não adicionaram nenhuma dependência Java. O painel (3A) usa o **Tabler 1.6.1
+As etapas 3, 2B, 4, 5, 6 e 7 não adicionaram nenhuma dependência Java; a 8 adicionou só o SDK do S3. O painel (3A) usa o **Tabler 1.6.1
 (MIT)**, copiado para `static/admin/vendor/` (CSS e JS já compilados, sem Node.js nem etapa de build).
 
 ## Pendências conhecidas
 
-- **Trocar o armazenamento de imagens por um externo antes de ir para produção.**
-- Limitar tentativas de login (proteção contra força bruta) antes de ir para produção.
-- Endpoint para o admin trocar a própria senha.
+- Itens abertos da *Revisão de segurança* (EXIF das fotos, sessões depois da troca de senha, limite no CEP e
+  no frete, sessões anônimas, 2FA, varredura de dependências) e o *Checklist de pré-lançamento*.
+- Prazo automático para anonimizar pedidos antigos (hoje só a pedido do cliente), depois que o contador
+  definir o prazo de guarda.
 - Ajuste manual do estoque de peças prontas de uma variante (hoje a produção soma e os pedidos
   reservam/devolvem; não há ajuste avulso).
 - Histórico de produções (hoje o registro só altera estoques, sem guardar quem/quando).

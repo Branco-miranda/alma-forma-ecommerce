@@ -62,6 +62,11 @@ public class Administrador {
         return senhaHash;
     }
 
+    /** Recebe o hash BCrypt já calculado (nunca a senha em texto). */
+    public void alterarSenha(String novoHash) {
+        this.senhaHash = novoHash;
+    }
+
     public boolean isAtivo() {
         return ativo;
     }

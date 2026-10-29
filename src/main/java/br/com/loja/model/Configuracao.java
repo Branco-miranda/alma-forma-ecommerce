@@ -81,6 +81,23 @@ public class Configuracao {
     @Column(name = "atualizado_em", nullable = false)
     private Instant atualizadoEm;
 
+    // Dados da empresa (migração V10): rodapé e páginas legais. Vazios até o admin preencher.
+
+    @Column(name = "empresa_razao_social", length = 150)
+    private String empresaRazaoSocial;
+
+    @Column(name = "empresa_cnpj", length = 14)
+    private String empresaCnpj;
+
+    @Column(name = "empresa_email", length = 254)
+    private String empresaEmail;
+
+    @Column(name = "empresa_whatsapp", length = 13)
+    private String empresaWhatsapp;
+
+    @Column(name = "empresa_endereco", length = 300)
+    private String empresaEndereco;
+
     public Configuracao() {
         this.id = ID_UNICO;
         this.atualizadoEm = Instant.now();
@@ -229,6 +246,35 @@ public class Configuracao {
 
     public void setParcelasMaximas(int parcelasMaximas) {
         this.parcelasMaximas = parcelasMaximas;
+    }
+
+    public String getEmpresaRazaoSocial() {
+        return empresaRazaoSocial;
+    }
+
+    public String getEmpresaCnpj() {
+        return empresaCnpj;
+    }
+
+    public String getEmpresaEmail() {
+        return empresaEmail;
+    }
+
+    public String getEmpresaWhatsapp() {
+        return empresaWhatsapp;
+    }
+
+    public String getEmpresaEndereco() {
+        return empresaEndereco;
+    }
+
+    /** Valores já validados e normalizados (CNPJ e WhatsApp só com letras/números). */
+    public void definirEmpresa(String razaoSocial, String cnpj, String email, String whatsapp, String endereco) {
+        this.empresaRazaoSocial = razaoSocial;
+        this.empresaCnpj = cnpj;
+        this.empresaEmail = email;
+        this.empresaWhatsapp = whatsapp;
+        this.empresaEndereco = endereco;
     }
 
     public Instant getAtualizadoEm() {

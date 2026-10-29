@@ -170,7 +170,11 @@ function formulario() {
         erroGeral,
         el('button', {class: 'botao botao-comprar botao-largo', type: 'submit', texto: 'Finalizar pedido'}),
         el('p', {class: 'dica suave', texto: 'Ao finalizar, reservamos as peças de pronta entrega por um tempo e mostramos '
-            + 'o link do seu pedido, com o botão para pagar.'}));
+            + 'o link do seu pedido, com o botão para pagar.'}),
+        el('p', {class: 'dica suave'}, 'Usamos seus dados só para este pedido e a entrega. Veja a ',
+            el('a', {href: '/privacidade.html', texto: 'política de privacidade'}), ', os ',
+            el('a', {href: '/termos.html', texto: 'termos de uso'}), ' e as ',
+            el('a', {href: '/trocas.html', texto: 'trocas e devoluções'}), '.'));
 
     validarAoDigitar(form);
     ligarCep(form, cep, statusCep);

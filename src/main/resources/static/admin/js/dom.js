@@ -81,6 +81,8 @@ const ICONES = {
     configuracoes: [['path', {d: 'M4 6h10'}], ['path', {d: 'M18 6h2'}], ['circle', {cx: 16, cy: 6, r: 2}],
         ['path', {d: 'M4 12h4'}], ['path', {d: 'M12 12h8'}], ['circle', {cx: 10, cy: 12, r: 2}],
         ['path', {d: 'M4 18h12'}], ['path', {d: 'M20 18h0'}], ['circle', {cx: 18, cy: 18, r: 2}]],
+    privacidade: [['path', {d: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z'}], ['path', {d: 'M9 12l2 2 4-4'}]],
+    conta: [['circle', {cx: 12, cy: 8, r: 4}], ['path', {d: 'M4 21c0-4 4-6 8-6s8 2 8 6'}]],
     busca: [['circle', {cx: 11, cy: 11, r: 7}], ['path', {d: 'M20 20l-4-4'}]],
     sair: [['path', {d: 'M14 4h5v16h-5'}], ['path', {d: 'M10 8l-4 4 4 4'}], ['path', {d: 'M6 12h10'}]],
     cima: [['path', {d: 'M12 19V5'}], ['path', {d: 'M6 11l6-6 6 6'}]],

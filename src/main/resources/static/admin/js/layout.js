@@ -14,6 +14,8 @@ const MENU = [
     ['producao', 'Produção', 'producao.html'],
     ['encomendas', 'Encomendas', 'encomendas.html'],
     ['configuracoes', 'Configurações', 'configuracoes.html'],
+    ['privacidade', 'Privacidade', 'privacidade.html'],
+    ['conta', 'Minha conta', 'conta.html'],
 ];
 
 let nomeDaLoja = 'Alma Forma';

@@ -2,17 +2,21 @@ package br.com.loja.service;
 
 import br.com.loja.dto.ConfiguracaoRequisicao;
 import br.com.loja.dto.ConfiguracaoResposta;
+import br.com.loja.dto.DadosEmpresaRequisicao;
+import br.com.loja.dto.LojaResposta;
 import br.com.loja.model.Configuracao;
 import br.com.loja.model.FreteReserva;
 import br.com.loja.model.RegiaoFrete;
 import br.com.loja.repository.ConfiguracaoRepository;
 import br.com.loja.repository.FreteReservaRepository;
 import br.com.loja.service.excecao.CampoInvalidoException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.EnumMap;
+import java.util.Locale;
 import java.util.Map;
 
 @Service
@@ -22,10 +26,43 @@ public class ConfiguracaoService {
 
     private final ConfiguracaoRepository repository;
     private final FreteReservaRepository reservaRepository;
+    private final String nomeLoja;
 
-    public ConfiguracaoService(ConfiguracaoRepository repository, FreteReservaRepository reservaRepository) {
+    public ConfiguracaoService(ConfiguracaoRepository repository, FreteReservaRepository reservaRepository,
+                               @Value("${loja.nome}") String nomeLoja) {
         this.repository = repository;
         this.reservaRepository = reservaRepository;
+        this.nomeLoja = nomeLoja;
+    }
+
+    // ===================== Dados da empresa =====================
+
+    /** Nome da loja (LOJA_NOME) e dados da empresa preenchidos no painel (rodapé e páginas legais). */
+    @Transactional(readOnly = true)
+    public LojaResposta dadosPublicosDaLoja() {
+        Configuracao c = atual();
+        return new LojaResposta(nomeLoja, c.getEmpresaRazaoSocial(), Cnpj.formatar(c.getEmpresaCnpj()),
+                c.getEmpresaEmail(), c.getEmpresaWhatsapp(), c.getEmpresaEndereco());
+    }
+
+    @Transactional
+    public LojaResposta atualizarEmpresa(DadosEmpresaRequisicao r) {
+        String cnpj = Cnpj.normalizar(vazioParaNulo(r.cnpj()));
+        if (cnpj != null && !Cnpj.valido(cnpj)) {
+            throw new CampoInvalidoException("cnpj", "CNPJ inválido: confira os números (e os dígitos verificadores).");
+        }
+        String whatsapp = vazioParaNulo(r.whatsapp()) == null ? null : r.whatsapp().replaceAll("\\D", "");
+        if (whatsapp != null && !whatsapp.matches("[0-9]{10,13}")) {
+            throw new CampoInvalidoException("whatsapp", "Informe o WhatsApp com DDD, só números (ex.: 11912345678).");
+        }
+        String email = vazioParaNulo(r.email());
+        atual().definirEmpresa(vazioParaNulo(r.razaoSocial()), cnpj,
+                email == null ? null : email.toLowerCase(Locale.ROOT), whatsapp, vazioParaNulo(r.endereco()));
+        return dadosPublicosDaLoja();
+    }
+
+    private static String vazioParaNulo(String texto) {
+        return texto == null || texto.isBlank() ? null : texto.trim();
     }
 
     /** A linha única criada pela migração V3. */

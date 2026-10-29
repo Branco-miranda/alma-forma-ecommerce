@@ -1,0 +1,13 @@
+# Fica fora da imagem: segredos, dados locais, build antigo e arquivos que não são do projeto.
+.env
+*.env
+.git/
+target/
+dados/
+backups/
+referencias/
+.claude/
+.idea/
+.vscode/
+*.iml
+.mvn/wrapper/maven-wrapper.jar

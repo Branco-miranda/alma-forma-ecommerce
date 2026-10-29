@@ -2,7 +2,7 @@
 import {api} from '../api.js';
 import {montarLayout} from '../layout.js';
 import {el, substituir, carregando, caixaErro, avisar, cartao, percentual} from '../dom.js';
-import {campo, entradaDecimal, entradaInteira, aoEnviar, numeroDe} from '../formulario.js';
+import {campo, entrada, entradaDecimal, entradaInteira, areaTexto, aoEnviar, numeroDe, texto} from '../formulario.js';
 
 const CAMPOS = [
     ['Energia', [
@@ -131,13 +131,37 @@ function camposDeFrete(config) {
     ];
 }
 
+/** Nome da loja (só leitura) e dados da empresa do rodapé e das páginas legais da vitrine. */
 function cartaoLoja(loja) {
+    const form = el('form', {},
+        campo('Razão social', entrada('razaoSocial', {maxlength: 150, value: loja.razaoSocial || ''})),
+        campo('CNPJ', entrada('cnpj', {maxlength: 20, value: loja.cnpj || '', placeholder: '00.000.000/0000-00'})),
+        campo('E-mail de contato', entrada('email', {type: 'email', maxlength: 254, value: loja.email || ''})),
+        campo('WhatsApp', entrada('whatsapp', {type: 'tel', maxlength: 20, value: loja.whatsapp || '',
+            placeholder: '11912345678'}), 'Com DDD, só números.'),
+        campo('Endereço', areaTexto('endereco', {maxlength: 300, rows: 2, value: loja.endereco || ''}),
+            'Rua, número, bairro, cidade/UF e CEP.'),
+        el('button', {class: 'btn btn-primary', type: 'submit', texto: 'Salvar dados da empresa'}));
+    aoEnviar(form, async () => {
+        await api.put('/api/admin/configuracoes/empresa', {
+            razaoSocial: texto(form, 'razaoSocial'),
+            cnpj: texto(form, 'cnpj'),
+            email: texto(form, 'email'),
+            whatsapp: texto(form, 'whatsapp'),
+            endereco: texto(form, 'endereco'),
+        });
+        avisar('Dados da empresa salvos. O rodapé e as páginas legais já mostram os novos dados.');
+    });
     return cartao('Loja', el('div', {},
         el('div', {class: 'form-label', texto: 'Nome da loja'}),
         el('div', {class: 'h3', texto: loja.nome}),
         el('p', {class: 'af-subtitulo'},
             'Definido pela variável de ambiente LOJA_NOME (arquivo .env em desenvolvimento). ',
-            'Para mudar, altere a variável e reinicie a aplicação.')));
+            'Para mudar, altere a variável e reinicie a aplicação.'),
+        el('h4', {class: 'mt-3', texto: 'Dados da empresa'}),
+        el('p', {class: 'af-subtitulo', texto: 'Aparecem no rodapé e nas páginas legais da vitrine. A lei pede razão '
+            + 'social, CNPJ, endereço e contato visíveis na loja virtual.'}),
+        form));
 }
 
 iniciar().catch(() => {});

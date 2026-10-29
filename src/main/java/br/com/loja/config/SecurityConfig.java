@@ -1,6 +1,7 @@
 package br.com.loja.config;
 
 import br.com.loja.service.AdministradorUserDetailsService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -8,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -17,6 +19,13 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import java.net.URI;
+import java.util.List;
 
 /**
  * Decisões de segurança:
@@ -35,6 +44,12 @@ import org.springframework.security.web.context.SecurityContextRepository;
  */
 @Configuration
 public class SecurityConfig {
+
+    private final String origemDasImagens;
+
+    public SecurityConfig(@Value("${loja.imagens.s3.url-publica:}") String urlPublicaDasImagens) {
+        this.origemDasImagens = origem(urlPublicaDasImagens);
+    }
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityContextRepository securityContextRepository)
@@ -74,13 +89,29 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.ignoringRequestMatchers("/api/pagamentos/webhook"))
                 .securityContext(ctx -> ctx.securityContextRepository(securityContextRepository))
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
-                // Content-Security-Policy: o navegador só executa scripts e carrega estilos do próprio
-                // site. Mesmo que algum texto malicioso escape para a página, ele não roda. Por isso o
-                // painel não tem scripts nem estilos inline, e nada vem de CDN.
-                .headers(headers -> headers.contentSecurityPolicy(csp -> csp.policyDirectives(
-                        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; "
-                                + "font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; "
-                                + "form-action 'self'; frame-ancestors 'none'")))
+                // CORS: só a própria loja (LOJA_URL_PUBLICA) pode chamar a API a partir do navegador. Requisições
+                // do mesmo endereço não são CORS e não mudam; de outro site, com Origin diferente, recebem 403.
+                .cors(Customizer.withDefaults())
+                .headers(headers -> headers
+                        // Content-Security-Policy: o navegador só executa scripts e carrega estilos do próprio
+                        // site. Mesmo que algum texto malicioso escape para a página, ele não roda. Por isso o
+                        // painel não tem scripts nem estilos inline, e nada vem de CDN. As fotos podem vir
+                        // também do endereço público do bucket (armazenamento S3).
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(
+                                "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:"
+                                        + origemDasImagens + "; font-src 'self' data:; connect-src 'self'; "
+                                        + "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"))
+                        // Nenhuma página pode ser aberta dentro de um iframe (clickjacking).
+                        .frameOptions(frame -> frame.deny())
+                        // X-Content-Type-Options: nosniff (o navegador não "adivinha" o tipo de um arquivo).
+                        .contentTypeOptions(Customizer.withDefaults())
+                        // Outros sites só recebem a origem, nunca o caminho (que pode ter o token de um pedido).
+                        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
+                        // HTTPS obrigatório por 1 ano nos acessos por HTTPS (o Spring só envia em HTTPS).
+                        .httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(true).maxAgeInSeconds(31_536_000))
+                        // A loja não usa câmera, microfone, localização nem pagamento pelo navegador.
+                        .permissionsPolicyHeader(permissoes -> permissoes.policy(
+                                "camera=(), microphone=(), geolocation=(), payment=(), usb=()")))
                 .logout(logout -> logout
                         .logoutUrl("/api/auth/logout")
                         .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT))
@@ -90,6 +121,39 @@ public class SecurityConfig {
                 .httpBasic(basic -> basic.disable());
 
         return http.build();
+    }
+
+    /** Origens aceitas em CORS: só a da própria loja, para os métodos e cabeçalhos que a vitrine e o painel usam. */
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource(SegurancaProperties propriedades) {
+        CorsConfiguration cors = new CorsConfiguration();
+        cors.setAllowedOrigins(propriedades.origensPermitidas().stream()
+                .map(origem -> origem.trim().replaceAll("/+$", ""))
+                .filter(origem -> !origem.isEmpty())
+                .toList());
+        cors.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE"));
+        cors.setAllowedHeaders(List.of("Content-Type", "Accept", "X-CSRF-TOKEN"));
+        cors.setAllowCredentials(true);
+        cors.setMaxAge(3600L);
+        UrlBasedCorsConfigurationSource fonte = new UrlBasedCorsConfigurationSource();
+        fonte.registerCorsConfiguration("/api/**", cors);
+        return fonte;
+    }
+
+    /** Origem (esquema + domínio) do endereço público das fotos no bucket, para entrar no img-src da CSP. */
+    static String origem(String url) {
+        if (url == null || url.isBlank()) {
+            return "";
+        }
+        try {
+            URI uri = URI.create(url.trim());
+            if (uri.getScheme() == null || uri.getHost() == null) {
+                return "";
+            }
+            return " " + uri.getScheme() + "://" + uri.getHost() + (uri.getPort() > 0 ? ":" + uri.getPort() : "");
+        } catch (IllegalArgumentException e) {
+            return "";
+        }
     }
 
     /** Guarda a autenticação na sessão HTTP (identificada pelo cookie LOJA_SESSAO). */

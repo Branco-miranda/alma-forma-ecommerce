@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Encomendas e prazos · Alma Forma</title>
+    <meta name="description" content="Prazos de produção, orçamento, sinal e regras dos itens sob encomenda e personalizados.">
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/css/loja.css">
+    <script type="module" src="/js/loja/paginas/legal.js"></script>
+</head>
+<body>
+<!--
+    RASCUNHO para revisar com advogado ou contador antes de abrir a loja. Os números (sinal, validade do
+    orçamento, prazos) são os padrões do sistema hoje; confira em Configurações. Ao aprovar, tire o aviso de
+    rascunho (div.legal-rascunho).
+-->
+<main id="conteudo" tabindex="-1">
+    <article class="conteiner legal">
+        <div class="aviso legal-rascunho" role="note">
+            <strong>Rascunho em revisão.</strong> Este texto ainda será revisado por um profissional.
+        </div>
+
+        <h1>Encomendas e prazos</h1>
+        <p class="suave">Última atualização: [DATA DA REVISÃO]</p>
+
+        <h2>Como as peças são feitas</h2>
+        <p>Cada peça é impressa em 3D, uma a uma, em PLA. A impressora usa uma cor por vez: peças coloridas são
+            montadas com partes impressas em cores diferentes e encaixadas, sem pintura.</p>
+
+        <h2>Prazo de entrega</h2>
+        <ul>
+            <li><strong>Pronta entrega:</strong> a peça já está feita; separamos e postamos em até
+                [N] dia(s) útil(eis) depois da confirmação do pagamento.</li>
+            <li><strong>Sob encomenda:</strong> a página do produto mostra o prazo de produção, contado em dias
+                úteis a partir da confirmação do pagamento.</li>
+            <li>A data estimada mostrada no fechamento do pedido soma o maior prazo de produção dos itens e o prazo
+                da transportadora, em dias úteis. Feriados não são descontados, e a transportadora pode atrasar.</li>
+            <li>Pedidos não pagos no prazo mostrado no fechamento (padrão: 30 minutos) são cancelados sozinhos, e a
+                reserva volta ao estoque.</li>
+        </ul>
+
+        <h2>Encomendas personalizadas</h2>
+        <ol>
+            <li><strong>Pedido:</strong> você descreve a ideia e pode enviar imagens de referência. Não é compra e
+                não gera cobrança.</li>
+            <li><strong>Orçamento:</strong> respondemos com valor total, sinal, prazo de produção e validade do
+                orçamento [padrão: N dias]. Você acompanha tudo pelo link recebido.</li>
+            <li><strong>Aprovação e sinal:</strong> ao aprovar, você paga o sinal ([padrão: 50%] do valor) por Pix ou
+                cartão. A produção só começa depois do sinal confirmado.</li>
+            <li><strong>Produção e restante:</strong> [DEFINIR quando e como o restante é pago: antes do envio, por
+                link de pagamento ou combinado].</li>
+            <li><strong>Envio ou retirada:</strong> [DEFINIR se há retirada em mãos e onde].</li>
+        </ol>
+
+        <h3>Cancelamento de encomenda personalizada</h3>
+        <p>[REVISAR COM ADVOGADO] Antes da aprovação do orçamento, você pode desistir sem custo. Depois do sinal,
+            [DEFINIR: devolução integral até o início da produção; depois disso, retenção de parte do sinal para
+            cobrir material e horas de máquina já gastos, desde que informado antes da aprovação]. Veja também
+            <a href="/trocas.html">Trocas e devoluções</a>.</p>
+
+        <h3>Direitos sobre modelos e imagens</h3>
+        <p>[REVISAR] Ao enviar um desenho, logotipo ou modelo, você declara ter o direito de usá-lo. Não
+            reproduzimos marcas, personagens ou obras protegidas sem autorização do titular.</p>
+
+        <h2>Cuidados com as peças</h2>
+        <ul>
+            <li>O PLA amolece a partir de cerca de 55 °C: não deixe no sol forte, dentro do carro ou perto do fogão,
+                e não lave na lava-louças.</li>
+            <li>Limpe com pano úmido e sabão neutro.</li>
+            <li>[REVISAR] Peças não são indicadas para contato prolongado com alimentos, salvo quando a página do
+                produto disser o contrário.</li>
+        </ul>
+
+        <h2>Contato</h2>
+        <p><span data-empresa="razaoSocial"></span> · CNPJ <span data-empresa="cnpj"></span> ·
+            <span data-empresa="email"></span> · WhatsApp <span data-empresa="whatsapp"></span></p>
+    </article>
+</main>
+</body>
+</html>

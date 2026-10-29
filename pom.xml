@@ -20,7 +20,22 @@
 
     <properties>
         <java.version>21</java.version>
+        <!-- Publicada em 13/10/2026; não usamos uma versão recém-publicada. -->
+        <aws-sdk.version>2.55.16</aws-sdk.version>
     </properties>
+
+    <!-- Fixa versões compatíveis entre si dos módulos do SDK da AWS (como o parent faz com o Spring). -->
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>software.amazon.awssdk</groupId>
+                <artifactId>bom</artifactId>
+                <version>${aws-sdk.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <!-- API REST (JSON) e servidor embutido; também serve os arquivos da pasta static (front-end). -->
@@ -64,6 +79,28 @@
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
             <scope>runtime</scope>
+        </dependency>
+
+        <!-- Armazenamento de imagens em serviço compatível com S3 (Cloudflare R2, Backblaze B2, AWS S3, MinIO).
+             Sai sem os clientes HTTP Apache e Netty: usa o cliente HTTP do próprio JDK (url-connection-client),
+             que basta para gravar, ler e apagar arquivos pequenos. -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>apache-client</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>netty-nio-client</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>url-connection-client</artifactId>
         </dependency>
 
         <!-- ===== Somente testes ===== -->

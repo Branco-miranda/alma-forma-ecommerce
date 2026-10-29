@@ -46,7 +46,7 @@ export async function montarLayout(paginaAtiva) {
         el('a', {class: 'pular-conteudo', href: '#conteudo', texto: 'Pular para o conteúdo'}),
         faixaAvisos(),
         cabecalho(loja.nome, paginaAtiva));
-    main.after(rodape(loja.nome));
+    main.after(rodape(loja));
     montarChat();
     return loja.nome;
 }
@@ -84,7 +84,44 @@ function cabecalho(nomeLoja, paginaAtiva) {
             linkCarrinho));
 }
 
-function rodape(nomeLoja) {
+/** Link do WhatsApp (wa.me) a partir dos números cadastrados no painel; sem o 55, acrescenta. */
+export function linkWhatsapp(numero) {
+    if (!numero) {
+        return null;
+    }
+    const digitos = String(numero).replace(/\D/g, '');
+    return 'https://wa.me/' + (digitos.length <= 11 ? '55' + digitos : digitos);
+}
+
+const PAGINAS_LEGAIS = [
+    ['/privacidade.html', 'Política de privacidade'],
+    ['/termos.html', 'Termos de uso'],
+    ['/trocas.html', 'Trocas e devoluções'],
+    ['/encomendas-e-prazos.html', 'Encomendas e prazos'],
+];
+
+/** Razão social, CNPJ, endereço e contato (Configurações do painel), exigidos em loja virtual. */
+function dadosDaEmpresa(loja) {
+    const partes = [
+        loja.razaoSocial,
+        loja.cnpj && `CNPJ ${loja.cnpj}`,
+        loja.endereco,
+    ].filter(Boolean);
+    const contatos = [
+        loja.email && el('a', {href: `mailto:${loja.email}`, texto: loja.email}),
+        loja.whatsapp && el('a', {href: linkWhatsapp(loja.whatsapp), rel: 'noopener', texto: 'WhatsApp'}),
+    ].filter(Boolean);
+    if (!partes.length && !contatos.length) {
+        return null;
+    }
+    return el('p', {class: 'rodape-empresa'},
+        partes.join(' · '),
+        contatos.length && partes.length ? ' · ' : '',
+        contatos.flatMap((contato, i) => i ? [' · ', contato] : [contato]));
+}
+
+function rodape(loja) {
+    const nomeLoja = loja.nome;
     return el('footer', {class: 'rodape'},
         el('div', {class: 'conteiner'},
             el('div', {class: 'rodape-grade'},
@@ -100,6 +137,9 @@ function rodape(nomeLoja) {
                 el('section', {'aria-labelledby': 'rodape-envio'},
                     el('h2', {id: 'rodape-envio', texto: 'Envio e cuidados'}),
                     el('p', {class: 'suave', texto: 'As peças são embaladas com proteção. Como o PLA é sensível ao calor, evitamos deixá-las expostas ao sol no transporte.'}),
-                    el('p', {class: 'suave', texto: 'Prazos, frete e trocas aparecem no fechamento do pedido.'}))),
+                    el('p', {class: 'suave', texto: 'Prazos, frete e trocas aparecem no fechamento do pedido.'}),
+                    el('ul', {class: 'rodape-links', 'aria-label': 'Informações legais'},
+                        PAGINAS_LEGAIS.map(([href, texto]) => el('li', {}, el('a', {href, texto})))))),
+            dadosDaEmpresa(loja),
             el('p', {class: 'rodape-final', texto: `© ${new Date().getFullYear()} ${nomeLoja}`})));
 }

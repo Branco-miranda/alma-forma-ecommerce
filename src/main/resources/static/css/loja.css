@@ -893,6 +893,47 @@ main {
     font-size: .85rem;
 }
 
+.rodape-links {
+    list-style: none;
+    margin: .75rem 0 0;
+    padding: 0;
+    display: grid;
+    gap: .35rem;
+}
+
+.rodape-empresa {
+    margin: 1.5rem 0 0;
+    color: var(--suave);
+    font-size: .85rem;
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Páginas legais ---------- */
+
+.legal {
+    max-width: 46rem;
+    padding-top: 1.5rem;
+    padding-bottom: 2rem;
+}
+
+.legal h2 {
+    font-size: 1.3rem;
+    margin-top: 2rem;
+}
+
+.legal h3 {
+    font-size: 1.05rem;
+    margin-top: 1.25rem;
+}
+
+.legal li {
+    margin-bottom: .35rem;
+}
+
+.legal-rascunho {
+    border: 2px dashed var(--erro);
+}
+
 /* ---------- Chat de atendimento ---------- */
 
 /* Botão flutuante neutro: a cor de destaque continua só nos botões de compra. */

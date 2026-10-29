@@ -2,6 +2,7 @@ package br.com.loja.armazenamento;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -16,9 +17,10 @@ import java.nio.file.StandardCopyOption;
  *
  * <p><b>Só serve para desenvolvimento ou para um servidor com disco persistente.</b> Em muitas
  * hospedagens (contêineres, PaaS) o disco é apagado a cada deploy/reinício, e as fotos sumiriam.
- * Em produção, troque por uma implementação de armazenamento externo (ver README).
+ * Em produção, use loja.imagens.tipo=s3 ({@link ArmazenamentoS3Imagens}, ver README).
  */
 @Component
+@ConditionalOnProperty(name = "loja.imagens.tipo", havingValue = "local", matchIfMissing = true)
 public class ArmazenamentoLocalImagens implements ArmazenamentoImagens {
 
     private static final Logger log = LoggerFactory.getLogger(ArmazenamentoLocalImagens.class);
@@ -55,6 +57,11 @@ public class ArmazenamentoLocalImagens implements ArmazenamentoImagens {
         } catch (IOException e) {
             throw new ArmazenamentoException("Falha ao ler a imagem " + chave, e);
         }
+    }
+
+    @Override
+    public boolean existe(String chave) {
+        return Files.isRegularFile(resolver(chave));
     }
 
     @Override

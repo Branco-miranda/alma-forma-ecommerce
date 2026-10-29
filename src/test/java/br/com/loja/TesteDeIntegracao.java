@@ -2,6 +2,7 @@ package br.com.loja;
 
 import br.com.loja.frete.CacheDeCotacoes;
 import br.com.loja.service.LimitadorPorIp;
+import br.com.loja.service.TentativasDeLogin;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,6 +56,9 @@ public abstract class TesteDeIntegracao {
     @Autowired
     private CacheDeCotacoes cacheDeCotacoes;
 
+    @Autowired
+    private TentativasDeLogin tentativasDeLogin;
+
     /** Um só para a suíte inteira (o contexto do Spring também é um só). */
     protected static final MelhorEnvioSimulado MELHOR_ENVIO = MelhorEnvioSimulado.iniciar();
     protected static final MercadoPagoSimulado MERCADO_PAGO = MercadoPagoSimulado.iniciar();
@@ -78,8 +82,11 @@ public abstract class TesteDeIntegracao {
                        valor_hora_mao_de_obra = 20.00, percentual_falhas = 10.00, percentual_imposto = 6.00,
                        percentual_taxa = 5.00, margem_alvo = 30.00, percentual_sinal_padrao = 50.00,
                        preparo_pronta_entrega_dias = 1, expiracao_reserva_minutos = 30,
-                       frete_gratis_ativo = false, frete_gratis_acima = 200.00, parcelas_maximas = 1
+                       frete_gratis_ativo = false, frete_gratis_acima = 200.00, parcelas_maximas = 1,
+                       empresa_razao_social = NULL, empresa_cnpj = NULL, empresa_email = NULL,
+                       empresa_whatsapp = NULL, empresa_endereco = NULL
                  WHERE id = 1""");
+        jdbcTemplate.execute("TRUNCATE TABLE solicitacoes_privacidade RESTART IDENTITY");
         jdbcTemplate.update("UPDATE frete_reserva SET valor = 25.00, prazo_dias = 7");
         MELHOR_ENVIO.reiniciar();
         MERCADO_PAGO.reiniciar();
@@ -87,6 +94,7 @@ public abstract class TesteDeIntegracao {
         cacheDeCotacoes.limpar();
         // O limite por IP fica em memória; zera para um teste não esbarrar no limite de outro.
         limitadorPorIp.limpar();
+        tentativasDeLogin.limpar();
     }
 
     // ---------- Ajudantes para montar cenários pela API ----------

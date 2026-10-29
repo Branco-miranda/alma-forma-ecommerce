@@ -4,6 +4,9 @@
 # Imagens enviadas em desenvolvimento (ArmazenamentoLocalImagens)
 dados/
 
+# Backups do banco (scripts/backup-banco.sh): têm dados de clientes, nunca versionar
+backups/
+
 # Build do Maven
 target/
 .mvn/wrapper/maven-wrapper.jar

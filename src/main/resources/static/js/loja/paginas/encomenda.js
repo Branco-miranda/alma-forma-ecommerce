@@ -54,7 +54,10 @@ async function iniciar() {
             el('input', {id: 'website', name: 'website', type: 'text', tabindex: '-1', autocomplete: 'off'})),
         slugBase ? el('input', {type: 'hidden', name: 'produtoBaseSlug', value: slugBase}) : null,
         erroGeral,
-        el('button', {class: 'botao botao-escuro', type: 'submit', texto: 'Enviar pedido de orçamento'}));
+        el('button', {class: 'botao botao-escuro', type: 'submit', texto: 'Enviar pedido de orçamento'}),
+        el('p', {class: 'dica suave'}, 'Usamos seus dados e imagens só para o orçamento e a produção. Veja a ',
+            el('a', {href: '/privacidade.html', texto: 'política de privacidade'}), ' e as regras de ',
+            el('a', {href: '/encomendas-e-prazos.html', texto: 'encomendas e prazos'}), '.'));
 
     form.addEventListener('submit', async evento => {
         evento.preventDefault();
