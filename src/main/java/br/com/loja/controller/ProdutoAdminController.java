@@ -2,6 +2,7 @@ package br.com.loja.controller;
 
 import br.com.loja.dto.OrdemImagensRequisicao;
 import br.com.loja.dto.PaginaResposta;
+import br.com.loja.dto.PrecosCanalRequisicao;
 import br.com.loja.dto.ProdutoAdminResposta;
 import br.com.loja.dto.ProdutoRequisicao;
 import br.com.loja.model.StatusProduto;
@@ -83,6 +84,13 @@ public class ProdutoAdminController {
     @PostMapping("/{id}/despublicar")
     public ProdutoAdminResposta despublicar(@PathVariable Long id) {
         return produtoService.alterarStatus(id, StatusProduto.RASCUNHO);
+    }
+
+    /** Preços no Mercado Livre e na Shopee: {"precos": [{"canal": "MERCADO_LIVRE", "preco": 59.90}]}. */
+    @PutMapping("/{id}/precos-canal")
+    public ProdutoAdminResposta definirPrecosCanal(@PathVariable Long id,
+                                                   @Valid @RequestBody PrecosCanalRequisicao requisicao) {
+        return produtoService.definirPrecosCanal(id, requisicao);
     }
 
     // ----- Imagens -----

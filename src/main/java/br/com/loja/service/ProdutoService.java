@@ -2,10 +2,12 @@ package br.com.loja.service;
 
 import br.com.loja.armazenamento.ArmazenamentoImagens;
 import br.com.loja.dto.PaginaResposta;
+import br.com.loja.dto.PrecosCanalRequisicao;
 import br.com.loja.dto.ProdutoAdminResposta;
 import br.com.loja.dto.ProdutoPublicoResposta;
 import br.com.loja.dto.ProdutoRequisicao;
 import br.com.loja.dto.ProdutoResumoPublicoResposta;
+import br.com.loja.model.Canal;
 import br.com.loja.model.Disponibilidade;
 import br.com.loja.model.ImagemProduto;
 import br.com.loja.model.OrigemModelo;
@@ -25,8 +27,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.text.Normalizer;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 @Service
 public class ProdutoService {
@@ -125,6 +129,33 @@ public class ProdutoService {
             throw new RegraDeNegocioException("Cadastre ao menos uma variante de cor antes de publicar.");
         }
         produto.setStatus(status);
+        produto.marcarAtualizado();
+        return mapeador.paraAdmin(produto);
+    }
+
+    /**
+     * Preços nos marketplaces. Substitui todos: canal fora da lista ou com preço vazio volta ao sugerido.
+     * O preço do site não entra aqui: é o preço de venda (aba Dados).
+     */
+    @Transactional
+    public ProdutoAdminResposta definirPrecosCanal(Long id, PrecosCanalRequisicao requisicao) {
+        Produto produto = buscarEntidade(id);
+        Map<Canal, BigDecimal> precos = new EnumMap<>(Canal.class);
+        for (int i = 0; i < requisicao.precos().size(); i++) {
+            PrecosCanalRequisicao.Item item = requisicao.precos().get(i);
+            if (!item.canal().isMarketplace()) {
+                throw new CampoInvalidoException("precos[" + i + "].canal",
+                        "O preço do site é o preço de venda do produto (aba Dados).");
+            }
+            if (requisicao.precos().stream().limit(i).anyMatch(anterior -> anterior.canal() == item.canal())) {
+                throw new CampoInvalidoException("precos[" + i + "].canal",
+                        "O canal " + item.canal().getNome() + " aparece mais de uma vez.");
+            }
+            if (item.preco() != null) {
+                precos.put(item.canal(), item.preco());
+            }
+        }
+        produto.definirPrecosCanal(precos);
         produto.marcarAtualizado();
         return mapeador.paraAdmin(produto);
     }

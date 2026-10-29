@@ -278,7 +278,7 @@ class FreteTest extends TesteDeIntegracao {
 
     @Test
     void configuracoesSalvamFreteGratisETabelaDeReserva() throws Exception {
-        String json = ComposicaoProdutoTest.configuracaoJson("180", "1.50", "20.00", "10", "6", "5", "30")
+        String json = ComposicaoProdutoTest.configuracaoJson("180", "1.50", "20.00", "10", "6", "30")
                 .replace("\"freteGratisAtivo\": false, \"freteGratisAcima\": 200.00",
                         "\"freteGratisAtivo\": true, \"freteGratisAcima\": 150.00")
                 .replace("{\"regiao\": \"NORTE\", \"valor\": 25.00, \"prazoDias\": 7}",

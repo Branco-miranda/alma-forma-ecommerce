@@ -49,8 +49,7 @@ public class Configuracao {
     @Column(name = "percentual_imposto", nullable = false, precision = 5, scale = 2)
     private BigDecimal percentualImposto;
 
-    @Column(name = "percentual_taxa", nullable = false, precision = 5, scale = 2)
-    private BigDecimal percentualTaxa;
+    // A "% de taxa" saiu na migração V11: virou a comissão do canal Site (ver CanalVenda).
 
     @Column(name = "margem_alvo", nullable = false, precision = 5, scale = 2)
     private BigDecimal margemAlvo;
@@ -77,6 +76,10 @@ public class Configuracao {
     /** Máximo de parcelas no cartão (migração V8); 1 = só à vista. */
     @Column(name = "parcelas_maximas", nullable = false)
     private int parcelasMaximas;
+
+    /** Estoque enviado aos canais (CSV do Bling) para itens sob encomenda, que não têm peça pronta (migração V11). */
+    @Column(name = "estoque_canais_sob_encomenda", nullable = false)
+    private int estoqueCanaisSobEncomenda;
 
     @Column(name = "atualizado_em", nullable = false)
     private Instant atualizadoEm;
@@ -184,14 +187,6 @@ public class Configuracao {
         this.percentualImposto = percentualImposto;
     }
 
-    public BigDecimal getPercentualTaxa() {
-        return percentualTaxa;
-    }
-
-    public void setPercentualTaxa(BigDecimal percentualTaxa) {
-        this.percentualTaxa = percentualTaxa;
-    }
-
     public BigDecimal getMargemAlvo() {
         return margemAlvo;
     }
@@ -246,6 +241,14 @@ public class Configuracao {
 
     public void setParcelasMaximas(int parcelasMaximas) {
         this.parcelasMaximas = parcelasMaximas;
+    }
+
+    public int getEstoqueCanaisSobEncomenda() {
+        return estoqueCanaisSobEncomenda;
+    }
+
+    public void setEstoqueCanaisSobEncomenda(int estoqueCanaisSobEncomenda) {
+        this.estoqueCanaisSobEncomenda = estoqueCanaisSobEncomenda;
     }
 
     public String getEmpresaRazaoSocial() {

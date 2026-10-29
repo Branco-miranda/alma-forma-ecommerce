@@ -8,7 +8,8 @@ import java.math.BigDecimal;
  *
  * @param completo      false se alguma peça ainda não tem filamento definido nesta variante
  *                      (o material dessa peça fica de fora e o custo sai menor que o real)
- * @param precoSugerido custo / (1 - margem alvo - imposto - taxa)
+ * @param precoSugerido preço sugerido no site: (custo + taxa fixa do site) / (1 - margem alvo - imposto -
+ *                      comissão do site)
  */
 public record CustoProducao(
         BigDecimal energia,

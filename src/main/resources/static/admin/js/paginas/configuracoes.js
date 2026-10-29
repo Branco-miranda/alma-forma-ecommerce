@@ -1,4 +1,7 @@
-/** Configurações: parâmetros do cálculo de custo, volume da impressora, sinal padrão, frete e dados da loja. */
+/**
+ * Configurações: parâmetros do cálculo de custo, volume da impressora, sinal padrão, frete, canais de venda
+ * e dados da loja.
+ */
 import {api} from '../api.js';
 import {montarLayout} from '../layout.js';
 import {el, substituir, carregando, caixaErro, avisar, cartao, percentual} from '../dom.js';
@@ -21,7 +24,6 @@ const CAMPOS = [
     ]],
     ['Venda (preço sugerido)', [
         ['percentualImposto', '% de imposto', {min: 0, max: 99.99}],
-        ['percentualTaxa', '% de taxa (gateway/marketplace)', {min: 0, max: 99.99}],
         ['margemAlvo', 'Margem alvo (%)', {min: 0, max: 99.99}],
     ]],
     ['Encomendas personalizadas', [
@@ -45,9 +47,10 @@ async function iniciar() {
 async function carregar() {
     substituir(tela.conteudo, carregando());
     try {
-        const [config, loja] = await Promise.all([api.get('/api/admin/configuracoes'), api.get('/api/loja')]);
+        const [config, canais, loja] = await Promise.all([api.get('/api/admin/configuracoes'),
+            api.get('/api/admin/canais'), api.get('/api/loja')]);
         substituir(tela.conteudo, el('div', {class: 'row row-cards'},
-            el('div', {class: 'col-lg-8'}, formulario(config)),
+            el('div', {class: 'col-lg-8'}, formulario(config), cartaoCanais(canais)),
             el('div', {class: 'col-lg-4'}, cartaoLoja(loja))));
     } catch (erro) {
         if (!erro.redirecionou) {
@@ -68,21 +71,29 @@ function formulario(config) {
     form.append(...camposDeFrete(config));
     form.append(
         el('div', {class: 'alert alert-info'},
-            'Preço sugerido = custo ÷ (1 − margem − imposto − taxa). Hoje o divisor é ', divisor,
-            '. A soma de margem, imposto e taxa precisa ficar abaixo de 100%.'),
+            'Preço sugerido no site = (custo + taxa fixa) ÷ (1 − margem − imposto − comissão do site). Hoje o divisor é ',
+            divisor, '. A soma de margem, imposto e comissão de cada canal precisa ficar abaixo de 100%. ',
+            'Comissão e taxa ficam em Canais de venda, abaixo.'),
         el('p', {class: 'af-subtitulo', texto: 'Prazo para pagar: depois dele, o pedido não pago é cancelado, o estoque reservado volta '
             + 'e a página de pagamento do Mercado Pago deixa de aceitar pagamento. Pix exige pelo menos 30 minutos. '
             + 'Parcelas: 1 = só à vista; quem paga os juros do parcelamento é definido na sua conta do Mercado Pago.'}),
         el('button', {class: 'btn btn-primary', type: 'submit', texto: 'Salvar configurações'}));
 
     const atualizarDivisor = () => {
-        const soma = ['margemAlvo', 'percentualImposto', 'percentualTaxa']
-            .reduce((total, nome) => total + (numeroDe(form, nome) || 0), 0);
+        // A comissão do site (primeira linha de Canais de venda) é lida do outro formulário da página.
+        const comissaoSite = Number(document.querySelector('[name="canais[0].comissaoPercentual"]')?.value) || 0;
+        const soma = ['margemAlvo', 'percentualImposto']
+            .reduce((total, nome) => total + (numeroDe(form, nome) || 0), comissaoSite);
         divisor.textContent = soma >= 100 ? 'inválido (soma ≥ 100%)'
             : `${((100 - soma) / 100).toLocaleString('pt-BR', {maximumFractionDigits: 4})} (soma ${percentual(soma)})`;
     };
     form.addEventListener('input', atualizarDivisor);
-    atualizarDivisor();
+    document.addEventListener('input', evento => {
+        if (evento.target.name === 'canais[0].comissaoPercentual') {
+            atualizarDivisor();
+        }
+    });
+    queueMicrotask(atualizarDivisor); // depois que o cartão dos canais estiver na página
 
     aoEnviar(form, async () => {
         const corpo = {};
@@ -129,6 +140,42 @@ function camposDeFrete(config) {
             el('div', {class: 'col-6 col-md-4'}, campo('Prazo (dias úteis)', entradaInteira(`freteReserva[${i}].prazoDias`,
                 {required: true, min: 0, max: 90, value: linha.prazoDias}))))),
     ];
+}
+
+/**
+ * Comissão (%) e taxa fixa (R$ por unidade) de cada canal, usadas na margem real de cada produto, e o
+ * estoque enviado aos canais para itens sob encomenda. Os nomes dos campos seguem os da API
+ * (canais[0].comissaoPercentual...), para os erros do servidor aparecerem embaixo do campo certo.
+ */
+function cartaoCanais(dados) {
+    const form = el('form', {},
+        el('p', {class: 'af-subtitulo', texto: 'Site: taxa do Mercado Pago (entra no preço sugerido dos produtos e das '
+            + 'encomendas). Mercado Livre e Shopee: os valores iniciais são só exemplos; confira as tarifas atuais da '
+            + 'sua categoria e do tipo de anúncio. Taxa fixa: cobrada por unidade vendida.'}),
+        ...dados.canais.map((canal, i) => el('div', {class: 'row'},
+            el('div', {class: 'col-12 col-md-4 fw-semibold pt-md-4 mb-2', texto: canal.nome}),
+            el('div', {class: 'col-6 col-md-4'}, campo('Comissão (%)', entradaDecimal(`canais[${i}].comissaoPercentual`,
+                {required: true, min: 0, max: 99.99, value: canal.comissaoPercentual}))),
+            el('div', {class: 'col-6 col-md-4'}, campo('Taxa fixa (R$)', entradaDecimal(`canais[${i}].taxaFixa`,
+                {required: true, min: 0, value: canal.taxaFixa}))))),
+        el('div', {class: 'row'},
+            el('div', {class: 'col-sm-6 col-md-4'}, campo('Estoque nos canais (sob encomenda)',
+                entradaInteira('estoqueSobEncomenda', {required: true, min: 0, max: 9999, value: dados.estoqueSobEncomenda}),
+                'Os marketplaces só vendem com estoque. O prazo de produção vai como dias de preparo.'))),
+        el('button', {class: 'btn btn-primary', type: 'submit', texto: 'Salvar canais'}));
+
+    aoEnviar(form, async () => {
+        await api.put('/api/admin/canais', {
+            canais: dados.canais.map((canal, i) => ({
+                canal: canal.canal,
+                comissaoPercentual: numeroDe(form, `canais[${i}].comissaoPercentual`),
+                taxaFixa: numeroDe(form, `canais[${i}].taxaFixa`),
+            })),
+            estoqueSobEncomenda: numeroDe(form, 'estoqueSobEncomenda'),
+        });
+        avisar('Canais salvos. Preços sugeridos e margens já usam os novos valores.');
+    });
+    return cartao('Canais de venda', form, null, 'mt-3');
 }
 
 /** Nome da loja (só leitura) e dados da empresa do rodapé e das páginas legais da vitrine. */

@@ -19,6 +19,21 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
     Optional<Pedido> findByToken(String token);
 
     /**
+     * Peças prontas reservadas por variante em pedidos do site que ainda não saíram (aguardando pagamento,
+     * pagos, em produção ou prontos para envio). Já foram descontadas do estoque, mas continuam na prateleira.
+     *
+     * @return pares [ID da variante, quantidade reservada]
+     */
+    @Query("""
+            select i.variante.id, sum(i.estoqueReservado) from ItemPedido i
+             where i.estoqueReservado > 0 and i.variante is not null
+               and i.pedido.status in (br.com.loja.model.StatusPedido.AGUARDANDO_PAGAMENTO,
+                   br.com.loja.model.StatusPedido.PAGO, br.com.loja.model.StatusPedido.EM_PRODUCAO,
+                   br.com.loja.model.StatusPedido.PRONTO_PARA_ENVIO)
+             group by i.variante.id""")
+    List<Object[]> reservadoPorVariante();
+
+    /**
      * Carrega o pedido travando a linha (SELECT ... FOR UPDATE). Usado em toda mudança de status,
      * para o admin e a rotina de expiração não mudarem o mesmo pedido ao mesmo tempo.
      */

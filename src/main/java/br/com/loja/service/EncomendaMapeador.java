@@ -3,6 +3,8 @@ package br.com.loja.service;
 import br.com.loja.dto.EncomendaAdminResposta;
 import br.com.loja.dto.EncomendaPublicaResposta;
 import br.com.loja.dto.EncomendaResumoResposta;
+import br.com.loja.model.Canal;
+import br.com.loja.model.CanalVenda;
 import br.com.loja.model.Configuracao;
 import br.com.loja.model.Encomenda;
 import br.com.loja.model.EstimativaCusto;
@@ -50,6 +52,7 @@ public class EncomendaMapeador {
 
     public EncomendaAdminResposta paraAdmin(Encomenda e, LocalDate hoje) {
         Configuracao configuracao = configuracaoService.atual();
+        CanalVenda site = configuracaoService.canal(Canal.SITE);
 
         Produto produto = e.getProdutoBase();
         EncomendaAdminResposta.ProdutoBase produtoBase = produto == null ? null
@@ -57,7 +60,7 @@ public class EncomendaMapeador {
         List<EncomendaAdminResposta.VarianteCusto> variantes = produto == null ? List.of()
                 : produto.getVariantes().stream()
                 .map(v -> new EncomendaAdminResposta.VarianteCusto(v.getId(), v.getNome(), v.getSku(),
-                        calculadora.calcular(produto, v, configuracao)))
+                        calculadora.calcular(produto, v, configuracao, site)))
                 .toList();
 
         List<EncomendaAdminResposta.Imagem> imagens = e.getImagens().stream()
@@ -67,7 +70,7 @@ public class EncomendaMapeador {
                 .toList();
 
         EncomendaAdminResposta.Estimativa estimativa = e.getEstimativa()
-                .map(est -> paraEstimativa(e, est, configuracao))
+                .map(est -> paraEstimativa(e, est, configuracao, site))
                 .orElse(null);
 
         EncomendaAdminResposta.Orcamento orcamento = e.getOrcamento()
@@ -101,14 +104,15 @@ public class EncomendaMapeador {
                 e.getOrcamento().map(Orcamento::getValorTotal).orElse(null), e.getCriadoEm());
     }
 
-    private EncomendaAdminResposta.Estimativa paraEstimativa(Encomenda e, EstimativaCusto est, Configuracao configuracao) {
+    private EncomendaAdminResposta.Estimativa paraEstimativa(Encomenda e, EstimativaCusto est, Configuracao configuracao,
+                                                             CanalVenda site) {
         List<EncomendaAdminResposta.FilamentoPrevisto> filamentos = e.getFilamentosEstimados().stream()
                 .map(f -> new EncomendaAdminResposta.FilamentoPrevisto(f.getFilamento().getId(),
                         f.getFilamento().getNome(), f.getGramas()))
                 .toList();
         return new EncomendaAdminResposta.Estimativa(est.getTempoImpressaoMin(), est.getTempoMontagemMin(),
                 est.getCustoEmbalagem(), est.getCustoComponentes(), filamentos,
-                calculadora.calcular(est, e.getFilamentosEstimados(), configuracao));
+                calculadora.calcular(est, e.getFilamentosEstimados(), configuracao, site));
     }
 
     static boolean podeResponder(Encomenda e, LocalDate hoje) {

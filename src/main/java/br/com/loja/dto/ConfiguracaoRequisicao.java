@@ -63,11 +63,7 @@ public record ConfiguracaoRequisicao(
         @Digits(integer = 2, fraction = 2, message = "Percentual inválido.")
         BigDecimal percentualImposto,
 
-        @NotNull(message = "Informe o % de taxa.")
-        @DecimalMin(value = "0.00", message = "O % de taxa não pode ser negativo.")
-        @DecimalMax(value = "99.99", message = "O % de taxa deve ser menor que 100.")
-        @Digits(integer = 2, fraction = 2, message = "Percentual inválido.")
-        BigDecimal percentualTaxa,
+        // A "% de taxa" virou a comissão do canal Site (PUT /api/admin/canais).
 
         @NotNull(message = "Informe a margem alvo.")
         @DecimalMin(value = "0.00", message = "A margem alvo não pode ser negativa.")

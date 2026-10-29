@@ -1,12 +1,17 @@
 package br.com.loja.service;
 
+import br.com.loja.dto.CanaisRequisicao;
+import br.com.loja.dto.CanaisResposta;
 import br.com.loja.dto.ConfiguracaoRequisicao;
 import br.com.loja.dto.ConfiguracaoResposta;
 import br.com.loja.dto.DadosEmpresaRequisicao;
 import br.com.loja.dto.LojaResposta;
+import br.com.loja.model.Canal;
+import br.com.loja.model.CanalVenda;
 import br.com.loja.model.Configuracao;
 import br.com.loja.model.FreteReserva;
 import br.com.loja.model.RegiaoFrete;
+import br.com.loja.repository.CanalVendaRepository;
 import br.com.loja.repository.ConfiguracaoRepository;
 import br.com.loja.repository.FreteReservaRepository;
 import br.com.loja.service.excecao.CampoInvalidoException;
@@ -15,7 +20,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -26,12 +33,14 @@ public class ConfiguracaoService {
 
     private final ConfiguracaoRepository repository;
     private final FreteReservaRepository reservaRepository;
+    private final CanalVendaRepository canalRepository;
     private final String nomeLoja;
 
     public ConfiguracaoService(ConfiguracaoRepository repository, FreteReservaRepository reservaRepository,
-                               @Value("${loja.nome}") String nomeLoja) {
+                               CanalVendaRepository canalRepository, @Value("${loja.nome}") String nomeLoja) {
         this.repository = repository;
         this.reservaRepository = reservaRepository;
+        this.canalRepository = canalRepository;
         this.nomeLoja = nomeLoja;
     }
 
@@ -79,10 +88,9 @@ public class ConfiguracaoService {
 
     @Transactional
     public ConfiguracaoResposta atualizar(ConfiguracaoRequisicao r) {
-        // Senão o preço sugerido dividiria por zero (ou daria negativo).
-        if (r.margemAlvo().add(r.percentualImposto()).add(r.percentualTaxa()).compareTo(CEM) >= 0) {
-            throw new CampoInvalidoException("margemAlvo",
-                    "Margem alvo + imposto + taxa precisa ficar abaixo de 100%.");
+        for (CanalVenda canal : canais()) {
+            conferirSoma(r.margemAlvo(), r.percentualImposto(), canal.getCanal(), canal.getComissaoPercentual(),
+                    "margemAlvo");
         }
 
         Map<RegiaoFrete, ConfiguracaoRequisicao.FreteReservaItem> porRegiao = new EnumMap<>(RegiaoFrete.class);
@@ -103,7 +111,6 @@ public class ConfiguracaoService {
         c.setValorHoraMaoDeObra(r.valorHoraMaoDeObra());
         c.setPercentualFalhas(r.percentualFalhas());
         c.setPercentualImposto(r.percentualImposto());
-        c.setPercentualTaxa(r.percentualTaxa());
         c.setMargemAlvo(r.margemAlvo());
         c.setPercentualSinalPadrao(r.percentualSinalPadrao());
         c.setFreteGratisAtivo(r.freteGratisAtivo());
@@ -117,5 +124,58 @@ public class ConfiguracaoService {
         c.setParcelasMaximas(r.parcelasMaximas());
         repository.flush(); // grava agora para a resposta trazer o atualizado_em novo
         return ConfiguracaoResposta.de(c, reservaRepository.findAll());
+    }
+
+    // ===================== Canais de venda =====================
+
+    /** Os 3 canais, na ordem do enum (site, Mercado Livre, Shopee). */
+    @Transactional(readOnly = true)
+    public List<CanalVenda> canais() {
+        return canalRepository.findAll().stream().sorted(Comparator.comparing(CanalVenda::getCanal)).toList();
+    }
+
+    /** A linha do canal, criada pela migração V11. */
+    @Transactional(readOnly = true)
+    public CanalVenda canal(Canal canal) {
+        return canalRepository.findById(canal)
+                .orElseThrow(() -> new IllegalStateException("Canal " + canal + " não encontrado (migração V11 não aplicada?)"));
+    }
+
+    @Transactional(readOnly = true)
+    public CanaisResposta buscarCanais() {
+        return CanaisResposta.de(canais(), atual().getEstoqueCanaisSobEncomenda());
+    }
+
+    @Transactional
+    public CanaisResposta atualizarCanais(CanaisRequisicao r) {
+        Map<Canal, CanaisRequisicao.CanalItem> porCanal = new EnumMap<>(Canal.class);
+        for (CanaisRequisicao.CanalItem item : r.canais()) {
+            porCanal.put(item.canal(), item);
+        }
+        if (porCanal.size() != Canal.values().length) {
+            throw new CampoInvalidoException("canais", "Informe comissão e taxa de cada um dos 3 canais, sem repetir.");
+        }
+
+        Configuracao c = atual();
+        for (int i = 0; i < r.canais().size(); i++) {
+            CanaisRequisicao.CanalItem item = r.canais().get(i);
+            conferirSoma(c.getMargemAlvo(), c.getPercentualImposto(), item.canal(), item.comissaoPercentual(),
+                    "canais[" + i + "].comissaoPercentual");
+        }
+        for (CanalVenda canal : canalRepository.findAll()) {
+            CanaisRequisicao.CanalItem item = porCanal.get(canal.getCanal());
+            canal.alterar(item.comissaoPercentual(), item.taxaFixa());
+        }
+        c.setEstoqueCanaisSobEncomenda(r.estoqueSobEncomenda());
+        return CanaisResposta.de(canais(), c.getEstoqueCanaisSobEncomenda());
+    }
+
+    /** Senão o preço sugerido do canal dividiria por zero (ou daria negativo). */
+    private static void conferirSoma(BigDecimal margemAlvo, BigDecimal imposto, Canal canal, BigDecimal comissao,
+                                     String campo) {
+        if (margemAlvo.add(imposto).add(comissao).compareTo(CEM) >= 0) {
+            throw new CampoInvalidoException(campo, "Margem alvo + imposto + comissão do canal " + canal.getNome()
+                    + " precisa ficar abaixo de 100%.");
+        }
     }
 }

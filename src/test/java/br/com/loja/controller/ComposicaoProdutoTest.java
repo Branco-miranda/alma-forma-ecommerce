@@ -24,8 +24,9 @@ class ComposicaoProdutoTest extends TesteDeIntegracao {
         // Mesmo cenário do CalculadoraDeCustoTest, agora passando por API e banco.
         mockMvc.perform(put("/api/admin/configuracoes").with(ADMIN).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(configuracaoJson("180", "2.00", "30.00", "10", "6", "4", "30")))
+                        .content(configuracaoJson("180", "2.00", "30.00", "10", "6", "30")))
                 .andExpect(status().isOk());
+        definirCanalSite("4", "0");
         long branco = criarFilamento("PLA Branco", "100.00", "1000");
         long marrom = criarFilamento("PLA Marrom", "120.00", "1000");
         long produto = idDe(postAdmin("/api/admin/produtos",
@@ -77,7 +78,7 @@ class ComposicaoProdutoTest extends TesteDeIntegracao {
 
         mockMvc.perform(put("/api/admin/configuracoes").with(ADMIN).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(configuracaoJson("250", "1.50", "20.00", "10", "6", "5", "30")))
+                        .content(configuracaoJson("250", "1.50", "20.00", "10", "6", "30")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.volumeAlturaMm").value(250.0));
 
@@ -173,17 +174,31 @@ class ComposicaoProdutoTest extends TesteDeIntegracao {
                 .andExpect(jsonPath("$.avisos", hasItem(containsString("prejuízo"))));
     }
 
+    /** A comissão do site (a antiga "% de taxa") fica em PUT /api/admin/canais: ver {@link #definirCanalSite}. */
     static String configuracaoJson(String alturaMm, String horaMaquina, String maoDeObra, String falhas,
-                                   String imposto, String taxa, String margem) {
+                                   String imposto, String margem) {
         return """
                 {"potenciaMediaW": 80, "precoKwh": 0.90, "volumeLarguraMm": 180, "volumeProfundidadeMm": 180,
                  "volumeAlturaMm": %s, "valorHoraMaquina": %s, "valorHoraMaoDeObra": %s, "percentualFalhas": %s,
-                 "percentualImposto": %s, "percentualTaxa": %s, "margemAlvo": %s, "percentualSinalPadrao": 50,
+                 "percentualImposto": %s, "margemAlvo": %s, "percentualSinalPadrao": 50,
                  "freteGratisAtivo": false, "freteGratisAcima": 200.00, "preparoProntaEntregaDias": 1,
                  "expiracaoReservaMinutos": 30, "parcelasMaximas": 1, "freteReserva": [
                    {"regiao": "SUDESTE", "valor": 25.00, "prazoDias": 7}, {"regiao": "SUL", "valor": 25.00, "prazoDias": 7},
                    {"regiao": "CENTRO_OESTE", "valor": 25.00, "prazoDias": 7},
                    {"regiao": "NORDESTE", "valor": 25.00, "prazoDias": 7}, {"regiao": "NORTE", "valor": 25.00, "prazoDias": 7}]}
-                """.formatted(alturaMm, horaMaquina, maoDeObra, falhas, imposto, taxa, margem);
+                """.formatted(alturaMm, horaMaquina, maoDeObra, falhas, imposto, margem);
+    }
+
+    /** Comissão e taxa fixa do site; Mercado Livre e Shopee ficam com os valores da migração. */
+    void definirCanalSite(String comissao, String taxaFixa) throws Exception {
+        mockMvc.perform(put("/api/admin/canais").with(ADMIN).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"canais": [{"canal": "SITE", "comissaoPercentual": %s, "taxaFixa": %s},
+                                            {"canal": "MERCADO_LIVRE", "comissaoPercentual": 14, "taxaFixa": 6.50},
+                                            {"canal": "SHOPEE", "comissaoPercentual": 20, "taxaFixa": 4.00}],
+                                 "estoqueSobEncomenda": 10}
+                                """.formatted(comissao, taxaFixa)))
+                .andExpect(status().isOk());
     }
 }

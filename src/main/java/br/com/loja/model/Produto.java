@@ -1,13 +1,18 @@
 package br.com.loja.model;
 
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.MapKeyColumn;
+import jakarta.persistence.MapKeyEnumerated;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.PreUpdate;
@@ -17,7 +22,9 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -117,6 +124,17 @@ public class Produto {
     @OrderBy("id ASC")
     private List<Componente> componentes = new ArrayList<>();
 
+    /**
+     * Preço digitado nos marketplaces (migração V11). O site usa o preço de venda; canal sem preço
+     * aqui usa o preço sugerido (ver ProdutoMapeador).
+     */
+    @ElementCollection
+    @CollectionTable(name = "precos_canal", joinColumns = @JoinColumn(name = "produto_id"))
+    @MapKeyEnumerated(EnumType.STRING)
+    @MapKeyColumn(name = "canal", length = 20)
+    @Column(name = "preco", nullable = false, precision = 12, scale = 2)
+    private Map<Canal, BigDecimal> precosCanal = new EnumMap<>(Canal.class);
+
     /** Exigido pelo JPA. */
     protected Produto() {
     }
@@ -147,6 +165,17 @@ public class Produto {
     public boolean temDadosDeFrete() {
         return pesoEmbaladoGramas != null && embalagemComprimentoCm != null && embalagemLarguraCm != null
                 && embalagemAlturaCm != null;
+    }
+
+    /** Preço digitado no marketplace, se houver. */
+    public Optional<BigDecimal> precoDigitadoNo(Canal canal) {
+        return Optional.ofNullable(precosCanal.get(canal));
+    }
+
+    /** Troca todos os preços dos marketplaces de uma vez; canal fora do mapa volta a usar o sugerido. */
+    public void definirPrecosCanal(Map<Canal, BigDecimal> precos) {
+        precosCanal.clear();
+        precosCanal.putAll(precos);
     }
 
     public Optional<ImagemProduto> getImagemPrincipal() {

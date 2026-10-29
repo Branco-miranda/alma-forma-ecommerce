@@ -25,12 +25,21 @@ class ConfiguracaoELojaTest extends TesteDeIntegracao {
     }
 
     @Test
-    void margemImpostoETaxaSomandoCemOuMaisSaoRecusados() throws Exception {
+    void margemImpostoEComissaoDeAlgumCanalSomandoCemOuMaisSaoRecusados() throws Exception {
+        // 60 + 20 = 80: cabe no site (5%), mas não na Shopee (20%).
         mockMvc.perform(put("/api/admin/configuracoes").with(ADMIN).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(ComposicaoProdutoTest.configuracaoJson("180", "1.50", "20.00", "10", "20", "10", "70")))
+                        .content(ComposicaoProdutoTest.configuracaoJson("180", "1.50", "20.00", "10", "20", "60")))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.campos.margemAlvo").value("Margem alvo + imposto + taxa precisa ficar abaixo de 100%."));
+                .andExpect(jsonPath("$.campos.margemAlvo")
+                        .value("Margem alvo + imposto + comissão do canal Shopee precisa ficar abaixo de 100%."));
+    }
+
+    @Test
+    void taxaDasConfiguracoesVirouOCanalSite() throws Exception {
+        mockMvc.perform(get("/api/admin/configuracoes").with(ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.percentualTaxa").doesNotExist());
     }
 
     @Test

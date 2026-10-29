@@ -6,15 +6,19 @@ import br.com.loja.dto.ProdutoAdminResposta;
 import br.com.loja.dto.ProdutoAdminResposta.ComponenteResposta;
 import br.com.loja.dto.ProdutoAdminResposta.FilamentoDaPecaResposta;
 import br.com.loja.dto.ProdutoAdminResposta.PecaResposta;
+import br.com.loja.dto.ProdutoAdminResposta.PrecoCanalResposta;
 import br.com.loja.dto.ProdutoAdminResposta.VarianteResposta;
 import br.com.loja.dto.ProdutoPublicoResposta;
 import br.com.loja.dto.ProdutoPublicoResposta.VariantePublicaResposta;
 import br.com.loja.dto.ProdutoResumoPublicoResposta;
+import br.com.loja.model.Canal;
+import br.com.loja.model.CanalVenda;
 import br.com.loja.model.Configuracao;
 import br.com.loja.model.CustoProducao;
 import br.com.loja.model.Disponibilidade;
 import br.com.loja.model.ImagemProduto;
 import br.com.loja.model.Margem;
+import br.com.loja.model.MargemCanal;
 import br.com.loja.model.Peca;
 import br.com.loja.model.Produto;
 import br.com.loja.model.StatusProduto;
@@ -25,8 +29,11 @@ import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * Converte entidades em respostas da API. É chamado dentro das transações dos services, porque as
@@ -52,6 +59,9 @@ public class ProdutoMapeador {
 
     public ProdutoAdminResposta paraAdmin(Produto produto) {
         Configuracao configuracao = configuracaoService.atual();
+        List<CanalVenda> canais = configuracaoService.canais();
+        Map<Variante, CustoProducao> custos = custosPorVariante(produto, configuracao, canais);
+        List<PrecoCanalResposta> precosCanal = precosPorCanal(produto, custos, canais, configuracao);
 
         List<ImagemResposta> imagens = imagensOrdenadas(produto).stream()
                 .map(img -> new ImagemResposta(img.getId(), armazenamento.urlPublica(img.getChave()),
@@ -67,7 +77,7 @@ public class ProdutoMapeador {
                         c.getCustoTotal()))
                 .toList();
         List<VarianteResposta> variantes = produto.getVariantes().stream()
-                .map(v -> paraVarianteAdmin(produto, v, configuracao))
+                .map(v -> paraVarianteAdmin(produto, v, custos.get(v), precosCanal, canais, configuracao))
                 .toList();
 
         return new ProdutoAdminResposta(produto.getId(), produto.getNome(), produto.getSlug(), produto.getDescricao(),
@@ -77,8 +87,53 @@ public class ProdutoMapeador {
                 produto.getEmbalagemLarguraCm(), produto.getEmbalagemAlturaCm(), produto.getOrigemModelo(),
                 produto.getTipoLicenca(),
                 produto.getLinkModelo(), produto.getCreditoAutor(), produto.getTempoImpressaoTotalMin(), pecas,
-                componentes, variantes, imagens, produto.getCriadoEm(), produto.getAtualizadoEm(),
+                componentes, variantes, precosCanal, imagens, produto.getCriadoEm(), produto.getAtualizadoEm(),
                 avisos(produto, variantes, configuracao));
+    }
+
+    /** Custo de cada variante, com o preço sugerido do site. Mantém a ordem das variantes. */
+    public Map<Variante, CustoProducao> custosPorVariante(Produto produto, Configuracao configuracao,
+                                                         List<CanalVenda> canais) {
+        CanalVenda site = doCanal(canais, Canal.SITE);
+        Map<Variante, CustoProducao> custos = new LinkedHashMap<>();
+        for (Variante variante : produto.getVariantes()) {
+            custos.put(variante, calculadora.calcular(produto, variante, configuracao, site));
+        }
+        return custos;
+    }
+
+    /**
+     * Preço do produto em cada canal: no site, o preço de venda; nos marketplaces, o digitado ou, sem ele, o
+     * MAIOR preço sugerido entre as variantes (o preço é um só por produto, e assim nenhuma cor fica abaixo
+     * da margem alvo).
+     */
+    public List<PrecoCanalResposta> precosPorCanal(Produto produto, Map<Variante, CustoProducao> custos,
+                                                   List<CanalVenda> canais, Configuracao configuracao) {
+        return canais.stream().map(canal -> {
+            BigDecimal preco;
+            boolean digitado;
+            if (canal.getCanal() == Canal.SITE) {
+                preco = produto.getPrecoVenda();
+                digitado = true;
+            } else {
+                preco = produto.precoDigitadoNo(canal.getCanal()).orElse(null);
+                digitado = preco != null;
+                if (!digitado) {
+                    preco = custos.values().stream()
+                            .map(custo -> CalculadoraDeCusto.precoSugerido(custo.total(), canal, configuracao))
+                            .filter(Objects::nonNull)
+                            .max(Comparator.naturalOrder())
+                            .orElse(null);
+                }
+            }
+            return new PrecoCanalResposta(canal.getCanal(), canal.getCanal().getNome(), preco, digitado,
+                    canal.getComissaoPercentual(), canal.getTaxaFixa());
+        }).toList();
+    }
+
+    private static CanalVenda doCanal(List<CanalVenda> canais, Canal canal) {
+        return canais.stream().filter(c -> c.getCanal() == canal).findFirst()
+                .orElseThrow(() -> new IllegalStateException("Canal " + canal + " não encontrado"));
     }
 
     public ProdutoPublicoResposta paraPublico(Produto produto) {
@@ -101,14 +156,20 @@ public class ProdutoMapeador {
                 produto.getVariantes().stream().map(Variante::getNome).toList());
     }
 
-    private VarianteResposta paraVarianteAdmin(Produto produto, Variante variante, Configuracao configuracao) {
+    private VarianteResposta paraVarianteAdmin(Produto produto, Variante variante, CustoProducao custo,
+                                               List<PrecoCanalResposta> precosCanal, List<CanalVenda> canais,
+                                               Configuracao configuracao) {
         List<FilamentoDaPecaResposta> filamentos = variante.getFilamentos().stream()
                 .map(f -> new FilamentoDaPecaResposta(f.getPeca().getId(), f.getPeca().getNome(),
                         f.getFilamento().getId(), f.getFilamento().getNome()))
                 .toList();
-        CustoProducao custo = calculadora.calcular(produto, variante, configuracao);
+        List<MargemCanal> margens = precosCanal.stream()
+                .filter(p -> p.preco() != null)
+                .map(p -> calculadora.margemNoCanal(p.preco(), p.digitado(), custo.total(), doCanal(canais, p.canal()),
+                        configuracao))
+                .toList();
         return new VarianteResposta(variante.getId(), variante.getNome(), variante.getSku(), variante.getEstoque(),
-                filamentos, custo, Margem.calcular(produto.getPrecoVenda(), custo.total()));
+                filamentos, custo, Margem.calcular(produto.getPrecoVenda(), custo.total()), margens);
     }
 
     /** Alertas que não bloqueiam a operação, apenas chamam a atenção do admin. */
@@ -149,6 +210,15 @@ public class ProdutoMapeador {
                 avisos.add("Variante \"" + variante.nome() + "\": o preço de venda (" + reais(produto.getPrecoVenda())
                         + ") está abaixo do custo (" + reais(variante.custo().total()) + "): cada venda dará prejuízo de "
                         + reais(margem.valor().negate()) + ".");
+            }
+            for (MargemCanal canal : variante.canais()) {
+                // No site, preço abaixo do custo já tem o aviso acima.
+                boolean jaAvisado = canal.canal() == Canal.SITE && margem.isPrejuizo();
+                if (canal.margem().isPrejuizo() && !jaAvisado) {
+                    avisos.add("Variante \"" + variante.nome() + "\" no canal " + canal.nome() + ": com "
+                            + reais(canal.preco()) + ", a margem real fica em " + reais(canal.margem().valor())
+                            + " depois de comissão, taxa fixa e imposto.");
+                }
             }
         }
 

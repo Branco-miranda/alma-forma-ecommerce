@@ -80,7 +80,7 @@ public abstract class TesteDeIntegracao {
                 UPDATE configuracoes SET potencia_media_w = 80.00, preco_kwh = 0.90, volume_largura_mm = 180.00,
                        volume_profundidade_mm = 180.00, volume_altura_mm = 180.00, valor_hora_maquina = 1.50,
                        valor_hora_mao_de_obra = 20.00, percentual_falhas = 10.00, percentual_imposto = 6.00,
-                       percentual_taxa = 5.00, margem_alvo = 30.00, percentual_sinal_padrao = 50.00,
+                       margem_alvo = 30.00, percentual_sinal_padrao = 50.00, estoque_canais_sob_encomenda = 10,
                        preparo_pronta_entrega_dias = 1, expiracao_reserva_minutos = 30,
                        frete_gratis_ativo = false, frete_gratis_acima = 200.00, parcelas_maximas = 1,
                        empresa_razao_social = NULL, empresa_cnpj = NULL, empresa_email = NULL,
@@ -88,6 +88,11 @@ public abstract class TesteDeIntegracao {
                  WHERE id = 1""");
         jdbcTemplate.execute("TRUNCATE TABLE solicitacoes_privacidade RESTART IDENTITY");
         jdbcTemplate.update("UPDATE frete_reserva SET valor = 25.00, prazo_dias = 7");
+        // Canais como na migração V11 (o site herdou os 5% da antiga "% de taxa").
+        jdbcTemplate.update("""
+                UPDATE canais_venda SET
+                       comissao_percentual = CASE canal WHEN 'SITE' THEN 5.00 WHEN 'MERCADO_LIVRE' THEN 14.00 ELSE 20.00 END,
+                       taxa_fixa = CASE canal WHEN 'SITE' THEN 0 WHEN 'MERCADO_LIVRE' THEN 6.50 ELSE 4.00 END""");
         MELHOR_ENVIO.reiniciar();
         MERCADO_PAGO.reiniciar();
         AGENTE.reiniciar();

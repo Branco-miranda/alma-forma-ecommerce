@@ -31,6 +31,11 @@ AMS: uma cor por peça; produtos coloridos são montados com peças encaixadas).
   - páginas legais em rascunho e dados da empresa no rodapé;
   - anonimização dos dados de um cliente a pedido (LGPD);
   - revisão de segurança e checklist de pré-lançamento.
+- **Etapa 9:** preparo para marketplaces, ainda **sem integrar as APIs** deles:
+  - canais de venda (site, Mercado Livre, Shopee), cada um com comissão (%) e taxa fixa por unidade;
+  - preço por canal digitado por produto e **margem real** de cada variante em cada canal;
+  - exportação CSV no layout de importação de produtos do Bling e CSV de preços por canal;
+  - estoque por SKU no painel (`GET /api/admin/estoque`), para conferir os canais.
 
 ## Pré-requisitos
 
@@ -176,11 +181,11 @@ A raiz do site (**http://localhost:8080**) é a vitrine; o painel fica sempre em
 |------|-----------|
 | **Início** | Pagamentos que pedem atenção (pago com o pedido cancelado, em duplicidade, valor divergente ou contestação), pedidos aguardando pagamento, filamentos abaixo do mínimo, itens na fila e tempo total, encomendas novas e encomendas aguardando o cliente (aprovação ou sinal). |
 | **Pedidos** | Funil de compra dos últimos 30 dias e lista com filtro por status, busca (nome ou e-mail do cliente) e paginação. O detalhe mostra itens (com o que está reservado), endereço com botão *Copiar endereço*, frete escolhido (serviço, origem e caixa com peso e medidas, para emitir a etiqueta), **pagamentos** (cada tentativa no Mercado Pago com status, ID do pagamento, alerta e *Registrar reembolso*), ajuste do frete (só antes do pagamento), botões de status (só os permitidos), cliente com link do WhatsApp, rastreio e histórico. |
-| **Produtos** | Lista com busca (nome, slug ou SKU), filtro por status e paginação. O formulário tem as abas **Dados**, **Peças**, **Variantes**, **Custo**, **Imagens** e **Origem do modelo**. Em Dados e em Custo, o custo de cada variante e a **margem do preço digitado** mudam enquanto você digita. |
+| **Produtos** | Lista com busca (nome, slug ou SKU), filtro por status e paginação, e os botões **CSV para o Bling** e **Preços por canal** (ver *Marketplaces e Bling*). O formulário tem as abas **Dados**, **Peças**, **Variantes**, **Custo**, **Canais**, **Imagens** e **Origem do modelo**. Em Dados e em Custo, o custo de cada variante e a **margem do preço digitado** mudam enquanto você digita. Em Canais ficam o preço no Mercado Livre e na Shopee e a **margem real** de cada variante em cada canal. |
 | **Filamentos** | Cadastro, estoque em gramas e **estoque mínimo** (padrão 250 g). |
 | **Produção** | Registrar peças prontas (mostra o filamento gasto ou o que falta) e a fila, com ordem ajustada pelos botões ↑ ↓. |
 | **Encomendas** | Lista com filtro por status. O detalhe mostra imagens, estimativa de custo, orçamento com link para o cliente, pagamentos do sinal (como nos pedidos), mudanças de status (só as permitidas), histórico e notas internas. |
-| **Configurações** | Parâmetros do custo, volume da impressora, % de sinal, preparo da pronta entrega, prazo para pagar, parcelas máximas no cartão, frete grátis, tabela de frete de reserva por região e nome da loja (só leitura, vem de `LOJA_NOME`). |
+| **Configurações** | Parâmetros do custo, volume da impressora, % de sinal, preparo da pronta entrega, prazo para pagar, parcelas máximas no cartão, frete grátis, tabela de frete de reserva por região, **canais de venda** (comissão e taxa fixa de cada canal e estoque enviado aos canais para itens sob encomenda) e nome da loja (só leitura, vem de `LOJA_NOME`). |
 
 **Como foi feito:**
 
@@ -1005,7 +1010,25 @@ Corpo de criação/edição (só `nome` e `precoVenda` são obrigatórios):
 | GET/POST | `/api/admin/fila`                   | Fila com tempo estimado / adiciona `{"varianteId", "quantidade", "origem"}` (`ESTOQUE`, `ENCOMENDA` ou `PEDIDO`) no fim |
 | PUT    | `/api/admin/fila/ordem`               | `{"itemIds": [3, 1, 2]}` com todos os itens na nova ordem |
 | DELETE | `/api/admin/fila/{itemId}`            | Remove o item |
-| GET/PUT | `/api/admin/configuracoes`           | Parâmetros de custo, volume de impressão, % de sinal padrão, prazos dos pedidos, `parcelasMaximas` (1 a 12), `freteGratisAtivo`, `freteGratisAcima` e `freteReserva` (as 5 regiões: `{"regiao", "valor", "prazoDias"}`) |
+| GET/PUT | `/api/admin/configuracoes`           | Parâmetros de custo, volume de impressão, % de sinal padrão, prazos dos pedidos, `parcelasMaximas` (1 a 12), `freteGratisAtivo`, `freteGratisAcima` e `freteReserva` (as 5 regiões: `{"regiao", "valor", "prazoDias"}`). A antiga `percentualTaxa` virou a comissão do canal Site (etapa 9) |
+
+**Canais de venda, estoque e exportação (etapa 9)**
+
+| Método | Rota | Descrição |
+|--------|------|-----------|
+| GET/PUT | `/api/admin/canais` | `{"canais": [{"canal": "SITE" \| "MERCADO_LIVRE" \| "SHOPEE", "comissaoPercentual", "taxaFixa"}], "estoqueSobEncomenda"}`. Os 3 canais, sem repetir; margem alvo + imposto + comissão de cada canal abaixo de 100% (400 com `canais[i].comissaoPercentual`) |
+| PUT | `/api/admin/produtos/{id}/precos-canal` | `{"precos": [{"canal": "MERCADO_LIVRE", "preco": 59.90}]}` → produto atualizado. Substitui todos: canal fora da lista ou com `preco` nulo volta ao sugerido. `SITE` → 400 (o preço do site é o `precoVenda`) |
+| GET | `/api/admin/estoque?status=&busca=` | Lista por SKU (em ordem de SKU): produto, variante, status, disponibilidade, `estoque` (livre), `reservado` (em pedidos do site ainda não enviados), `fisico` (estoque + reservado), `estoqueCanais` (o que vai para o Bling) e `diasPreparo` |
+| GET | `/api/admin/exportacao/bling/produtos.csv` | Produtos publicados no layout de importação de produtos do Bling (download) |
+| GET | `/api/admin/exportacao/bling/precos-por-canal.csv` | Preço de cada SKU no site, no Mercado Livre e na Shopee, com `digitado` ou `sugerido` (download) |
+
+No detalhe do produto (`GET /api/admin/produtos/{id}`):
+
+- `precosCanal`: um item por canal com `preco`, `digitado`, `comissaoPercentual` e `taxaFixa`;
+- `variantes[].canais`: a margem real de cada variante em cada canal com preço, com `preco`, `precoDigitado`,
+  `comissao`, `taxaFixa`, `imposto`, `recebido`, `margem` (`valor` e `percentual`) e `precoSugerido`.
+
+Nada disso aparece na API pública.
 
 **Encomendas personalizadas (admin)**
 
@@ -1136,17 +1159,104 @@ componentes  = Σ quantidade × custo unitário
 falhas       = (energia + material + hora-máquina) × % de falhas
 custo total  = soma de tudo
 
-preço sugerido = custo total / (1 − (margem alvo + % imposto + % taxa) / 100)
+preço sugerido = (custo total + taxa fixa do site) / (1 − (margem alvo + % imposto + % comissão do site) / 100)
 margem         = preço de venda − custo total (em R$ e em % do preço de venda)
 ```
 
+A "% de taxa" das Configurações virou, na etapa 9, a **comissão do canal Site** (taxa do Mercado Pago). Para
+a margem real em cada canal e o preço sugerido nos marketplaces, ver *Marketplaces e Bling*.
+
 Exemplo (o mesmo dos testes): 2 h de impressão, 20 min de montagem, 40 g de PLA, embalagem
 R$ 3,00 e 4 ímãs de R$ 0,50, com hora-máquina R$ 2,00, mão de obra R$ 30,00/h, falhas 10%,
-imposto 6%, taxa 4% e margem 30% → custo **R$ 24,39** e preço sugerido **R$ 40,65**.
+imposto 6%, comissão do site 4% e margem 30% → custo **R$ 24,39** e preço sugerido **R$ 40,65**.
 
 Configurações iniciais (migração V3): **80 W**, **kWh R$ 0,90**, volume **180 × 180 × 180 mm**
 (A1 mini). Os demais — hora-máquina R$ 1,50, mão de obra R$ 20,00/h, falhas 10%, imposto 6%,
-taxa 5%, margem 30% — são **valores de exemplo**: ajuste em `PUT /api/admin/configuracoes`.
+margem 30% — são **valores de exemplo**: ajuste em `PUT /api/admin/configuracoes`. A comissão do site
+(5%, herdada da antiga taxa) fica em `PUT /api/admin/canais`.
+
+## Marketplaces e Bling
+
+**Ainda não há integração com as APIs** do Mercado Livre, da Shopee nem do Bling: a loja calcula preços e
+margens e gera planilhas para importar no Bling, que é quem fala com os marketplaces.
+
+**Canais** (Configurações → *Canais de venda*): cada canal tem **comissão** (% sobre o preço) e **taxa fixa**
+(R$ por unidade vendida). Valores iniciais:
+
+| Canal | Comissão | Taxa fixa | De onde veio |
+|-------|----------|-----------|--------------|
+| Site | 5% | R$ 0,00 | a antiga "% de taxa" das Configurações (Mercado Pago) |
+| Mercado Livre | 14% | R$ 6,50 | **exemplo**: anúncio clássico, abaixo de R$ 79 |
+| Shopee | 20% | R$ 4,00 | **exemplo** |
+
+> ⚠️ As tarifas dos marketplaces mudam por categoria, tipo de anúncio e faixa de preço (o Mercado Livre, por
+> exemplo, só cobra a taxa fixa abaixo de R$ 79, e ela varia por faixa). Confira as tarifas atuais nos
+> simuladores oficiais e ajuste no painel antes de definir os preços.
+
+**Preço por canal** (aba *Canais* do produto): o do site é o preço de venda; Mercado Livre e Shopee têm um
+preço digitado por produto. Sem preço digitado, vale o **preço sugerido do canal**, o **maior entre as
+variantes** (o preço é um só por produto, e assim nenhuma cor fica abaixo da margem alvo).
+
+```
+preço sugerido do canal = (custo + taxa fixa) / (1 − (margem alvo + % imposto + % comissão) / 100)
+comissão = preço × % comissão        imposto = preço × % imposto
+recebido = preço − comissão − taxa fixa − imposto
+margem real = recebido − custo (em R$ e em % do preço)
+```
+
+Exemplo (o mesmo dos testes): custo R$ 24,39, imposto 6%, margem alvo 30%. No Mercado Livre por R$ 60,00:
+comissão R$ 8,40, taxa R$ 6,50 e imposto R$ 3,60 → recebido R$ 41,50 e margem real **R$ 17,11 (28,52%)**; o
+sugerido seria R$ 61,78. Margem real negativa em qualquer canal gera aviso no produto.
+
+**CSV para o Bling** (botão em *Produtos*): só produtos **publicados** com variantes.
+
+- **Layout:** o de *Importar e atualizar produtos*, com as 59 colunas na ordem do layout padrão (A = ID até
+  BG = Informações Adicionais). O Bling não aceita colunas apagadas nem fora de lugar.
+- **Formato:** separador `;`, todos os campos entre aspas, decimais com vírgula, UTF-8. No máximo 1.000
+  produtos por arquivo.
+- **Produto pai:**
+  - **Código** `AF-<id do produto>` (o produto não tem SKU próprio, e o ID nunca muda);
+  - **Descrição** = nome; **Descrição Curta** = descrição;
+  - **Marca** = `LOJA_NOME`; **URL Imagens Externas** com a principal primeiro, separadas por `|`.
+  - Se uma variante tiver como SKU um código igual ao de algum pai, a exportação é recusada (409).
+- **Variações:**
+  - **Código** = SKU; **Código Pai** = código do pai;
+  - **Descrição** `Cor:<nome da variante>` (`:` e `;` do nome viram `-` e `,`, porque o Bling os usa como
+    separadores).
+- **Pai e variações:**
+  - **Preço** = preço do site (o de cada marketplace vai pela planilha multiloja, abaixo);
+  - **Estoque** = peças prontas livres; sob encomenda, o número fixo das Configurações (padrão 10);
+  - **Cross-Docking** (dias de preparo) = prazo de produção, ou o preparo da pronta entrega;
+  - **Peso bruto (kg)** e **largura, altura e profundidade (cm)**: os da embalagem;
+  - **Unidade** `UN`, **Origem** `0` (nacional) e **Situação** `Ativo`.
+- **Fica em branco:** NCM (obrigatório para nota fiscal; depende do produto, consulte o contador), GTIN,
+  peso líquido e **preço de custo** (interno).
+- O estoque só entra se você ligar *Atualizar estoque* na importação.
+
+**Preços por canal** (botão em *Produtos*): uma linha por SKU, com código do pai, preço no site, no Mercado
+Livre e na Shopee, e se cada um é `digitado` ou `sugerido`. O preço de cada loja no Bling vai pela planilha de
+**vínculo multiloja**, que o próprio Bling exporta (*Cadastros → Produtos → Exportar planilha de produtos
+selecionados para vínculo multiloja*). Ela usa o ID interno do produto no Bling, que a loja não conhece. Por
+isso este arquivo serve para preencher as colunas de preço daquela planilha, uma loja por vez.
+
+**Estoque por SKU** (`GET /api/admin/estoque`): para conferir o site com o Bling. `estoqueCanais` é o que
+deve estar nos canais; `fisico` é o que deve estar na prateleira (inclui as peças reservadas em pedidos do
+site ainda não enviados).
+
+## Roteiro manual de verificação dos marketplaces
+
+1. **Canais:** em Configurações → *Canais de venda*, ponha a comissão do Mercado Livre em 70%. Salvar mostra o
+   erro no campo (com margem 30% e imposto 6%, a soma passa de 100%). Volte para 14% e salve.
+2. **Margem real:** abra um produto com variantes, aba *Canais*. Aparece uma tabela por variante, com preço,
+   comissão, taxa, imposto, recebido, custo e margem real nos 3 canais; Mercado Livre e Shopee com *sugerido*.
+3. **Preço digitado:** digite um preço baixo no Mercado Livre e salve. A margem real fica vermelha e aparece o
+   aviso no topo. Apague o preço e salve: volta o sugerido.
+4. **CSV para o Bling:** em *Produtos*, clique em *CSV para o Bling*. Abra no Bling (*Importar e atualizar
+   produtos*, operação *Cadastrar novos*), clique em *Validar* e confira se não há erro de coluna. Confira um
+   produto com variações e as fotos.
+5. **Preços por canal:** baixe o CSV e confira os preços digitados e sugeridos de cada SKU.
+6. **Estoque:** faça um pedido no site e consulte `/api/admin/estoque?busca=<SKU>`: o `estoque` baixa, o
+   `reservado` sobe e o `fisico` continua igual.
 
 ## Estrutura
 
@@ -1469,6 +1579,43 @@ Dockerfile             # Imagem de produção (dois estágios, usuário sem priv
 - **Backup com `pg_dump` em contêiner** quando não há `pg_dump` instalado (o caso do Windows): mesma versão
   do servidor (17). Restauração num banco novo por padrão, para nunca apagar a loja por engano.
 
+### Etapa 9 (preparo para marketplaces)
+
+- **Sem integração com as APIs dos marketplaces** (você pediu): só cálculo, planilhas e conferência.
+- **Preço digitado por produto** (você escolheu), e não calculado sempre: um preço que mudasse sozinho a cada
+  mudança de custo atrapalharia os anúncios. Sem preço digitado, vale o sugerido, e a tela mostra os dois.
+- **Preço por produto, como no site**, e não por variante. Sem preço digitado, vale o **maior** sugerido entre
+  as variantes, para nenhuma cor vender abaixo da margem alvo.
+- **A "% de taxa" das Configurações virou o canal Site** (você escolheu): a migração V11 copiou o valor (5%) e
+  apagou a coluna. O preço sugerido de produtos e encomendas usa a comissão e a taxa fixa do site. Um lugar só
+  para editar.
+- **Margem real inclui o imposto** (preço − comissão − taxa fixa − imposto − custo). A margem antiga (preço −
+  custo) continua nas abas Dados e Custo, sem mudança.
+- **Soma dos percentuais conferida pela aplicação**: margem alvo + imposto + comissão de cada canal abaixo de
+  100%, ao salvar as Configurações e os canais. Um `CHECK` não enxerga duas tabelas; no banco ficou só
+  margem + imposto < 100 e comissão < 100.
+- **Sob encomenda com estoque fixo nos canais** (você escolheu), padrão 10, configurável. O prazo de produção
+  vai como dias de preparo (*Cross-Docking*).
+- **Layout reconstruído do Bling** (você escolheu): a *Tabela modelo* só sai de uma conta logada. Conferi na
+  ajuda do Bling, em 29/10/2026, as colunas B (Código), AJ (Código Pai) e AR (URL Imagens Externas), o formato
+  `Cor:Valor` das variações, o `|` entre imagens, o limite de 1.000 produtos e que as colunas não podem ser
+  apagadas. As outras colunas seguem o layout padrão conhecido e batem com essas três posições.
+- **Preços por canal num CSV à parte**: a planilha de produtos do Bling tem um preço só, e a de vínculo
+  multiloja exige o ID interno do Bling.
+- **Código do pai `AF-<id>`**: o produto não tem SKU próprio, e o ID nunca muda (o nome e o slug podem mudar).
+- **Só produtos publicados** na exportação: rascunho não está à venda.
+- **Estoque por SKU em JSON**, sem tela no painel por enquanto (você pediu o endpoint).
+
+**O que assumi sem conseguir confirmar** (confira na primeira importação, com *Validar*):
+
+1. Os nomes e a ordem das colunas além de B, AJ e AR. Se o Bling acusar coluna fora do lugar, exporte a
+   *Tabela modelo* da sua conta, salve em `referencias/` e eu acerto o layout.
+2. **UTF-8 sem BOM**, `;` e decimais com vírgula. Se os acentos aparecerem trocados no Bling, o arquivo
+   precisa de outra codificação (ex.: ISO-8859-1).
+3. Valores aceitos: `UN`, Origem `0`, Situação `Ativo`, e Marca livre (sem cadastro prévio).
+4. Imagens: o Bling baixa pela URL, então em `localhost` elas não chegam. Use em produção, com o S3. Alguns
+   marketplaces não aceitam WEBP.
+
 ### Dependências e por que cada uma existe
 
 | Dependência                     | Motivo                                                       |
@@ -1486,7 +1633,7 @@ Dockerfile             # Imagem de produção (dois estágios, usuário sem priv
 | `testcontainers-postgresql` (teste)         | Sobe o PostgreSQL em Docker durante os testes    |
 | `software.amazon.awssdk:s3` + `url-connection-client` | Imagens em serviço compatível com S3 (etapa 8), com o cliente HTTP do JDK |
 
-As etapas 3, 2B, 4, 5, 6 e 7 não adicionaram nenhuma dependência Java; a 8 adicionou só o SDK do S3. O painel (3A) usa o **Tabler 1.6.1
+As etapas 3, 2B, 4, 5, 6, 7 e 9 não adicionaram nenhuma dependência Java; a 8 adicionou só o SDK do S3. O painel (3A) usa o **Tabler 1.6.1
 (MIT)**, copiado para `static/admin/vendor/` (CSS e JS já compilados, sem Node.js nem etapa de build).
 
 ## Pendências conhecidas
@@ -1526,5 +1673,12 @@ As etapas 3, 2B, 4, 5, 6 e 7 não adicionaram nenhuma dependência Java; a 8 adi
   o `faq.yaml`.
 - Tela no painel para ver as conversas do chat e as perguntas que ficaram sem resposta (hoje só no banco).
 - Posição exata na fila: exigiria o agente devolver a posição no `GET /perguntas/{id}`.
+- **Conferir o CSV na primeira importação do Bling** (ver *O que assumi* da etapa 9) e as **tarifas reais** do
+  Mercado Livre e da Shopee no painel.
+- Integração direta com as APIs do Bling e dos marketplaces (pedidos e estoque sincronizados sozinhos). Hoje a
+  conferência é manual, por `GET /api/admin/estoque`.
+- Tela no painel para o estoque por SKU (hoje só o endpoint).
+- Taxa fixa do Mercado Livre por faixa de preço (hoje é um valor só por canal).
+- NCM por produto, para a nota fiscal no Bling.
 - A fila do agente é em memória: se ele reiniciar, as perguntas pendentes se perdem (o chat mostra *"se
   perdeu"* e o botão de tentar de novo).

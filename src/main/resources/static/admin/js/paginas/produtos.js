@@ -12,7 +12,13 @@ async function iniciar() {
     const status = parametro('status') || '';
     const pagina = Math.max(0, Number(parametro('pagina')) || 0);
     tela.titulo('Produtos', busca ? `Resultados para "${busca}"` : 'Catálogo da loja');
-    tela.acoes.append(el('a', {class: 'btn btn-primary', href: 'produto.html', texto: 'Novo produto'}));
+    // Planilhas para importar no Bling (só produtos publicados). Link simples: o navegador manda o cookie da sessão.
+    tela.acoes.append(
+        el('a', {class: 'btn btn-outline-secondary', href: '/api/admin/exportacao/bling/produtos.csv', download: true,
+            title: 'Planilha de produtos e variações no layout de importação do Bling', texto: 'CSV para o Bling'}),
+        el('a', {class: 'btn btn-outline-secondary', href: '/api/admin/exportacao/bling/precos-por-canal.csv', download: true,
+            title: 'Preço de cada SKU no site, no Mercado Livre e na Shopee', texto: 'Preços por canal'}),
+        el('a', {class: 'btn btn-primary', href: 'produto.html', texto: 'Novo produto'}));
 
     const filtros = el('ul', {class: 'nav nav-tabs card-header-tabs'},
         [['', 'Todos'], ['RASCUNHO', 'Rascunhos'], ['PUBLICADO', 'Publicados']].map(([valor, rotulo]) =>

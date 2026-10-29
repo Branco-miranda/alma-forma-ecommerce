@@ -19,7 +19,6 @@ public record ConfiguracaoResposta(
         BigDecimal valorHoraMaoDeObra,
         BigDecimal percentualFalhas,
         BigDecimal percentualImposto,
-        BigDecimal percentualTaxa,
         BigDecimal margemAlvo,
         BigDecimal percentualSinalPadrao,
         boolean freteGratisAtivo,
@@ -43,7 +42,7 @@ public record ConfiguracaoResposta(
         return new ConfiguracaoResposta(c.getPotenciaMediaW(), c.getPrecoKwh(), c.getVolumeLarguraMm(),
                 c.getVolumeProfundidadeMm(), c.getVolumeAlturaMm(), c.getValorHoraMaquina(),
                 c.getValorHoraMaoDeObra(), c.getPercentualFalhas(), c.getPercentualImposto(),
-                c.getPercentualTaxa(), c.getMargemAlvo(), c.getPercentualSinalPadrao(), c.isFreteGratisAtivo(),
+                c.getMargemAlvo(), c.getPercentualSinalPadrao(), c.isFreteGratisAtivo(),
                 c.getFreteGratisAcima(), linhas, c.getPreparoProntaEntregaDias(), c.getExpiracaoReservaMinutos(),
                 c.getParcelasMaximas(), c.getAtualizadoEm());
     }

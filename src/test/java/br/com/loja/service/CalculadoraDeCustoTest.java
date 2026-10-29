@@ -1,9 +1,12 @@
 package br.com.loja.service;
 
+import br.com.loja.model.Canal;
+import br.com.loja.model.CanalVenda;
 import br.com.loja.model.Componente;
 import br.com.loja.model.Configuracao;
 import br.com.loja.model.CustoProducao;
 import br.com.loja.model.Filamento;
+import br.com.loja.model.MargemCanal;
 import br.com.loja.model.Peca;
 import br.com.loja.model.Produto;
 import br.com.loja.model.Variante;
@@ -20,6 +23,7 @@ class CalculadoraDeCustoTest {
     private final CalculadoraDeCusto calculadora = new CalculadoraDeCusto();
 
     private Configuracao configuracao;
+    private CanalVenda site;
     private Produto produto;
     private Peca pecaA;
     private Peca pecaB;
@@ -32,7 +36,7 @@ class CalculadoraDeCustoTest {
      * - peça B: 1 unidade  × 30 min × 20 g (PLA Marrom, R$ 120/kg)
      * - montagem 20 min, embalagem R$ 3,00, 4 ímãs × R$ 0,50
      * - 80 W, kWh R$ 0,90, hora-máquina R$ 2,00, mão de obra R$ 30,00/h,
-     *   falhas 10%, imposto 6%, taxa 4%, margem alvo 30%
+     *   falhas 10%, imposto 6%, comissão do site 4% (sem taxa fixa), margem alvo 30%
      */
     @BeforeEach
     void montarCenario() {
@@ -43,8 +47,8 @@ class CalculadoraDeCustoTest {
         configuracao.setValorHoraMaoDeObra(new BigDecimal("30.00"));
         configuracao.setPercentualFalhas(new BigDecimal("10"));
         configuracao.setPercentualImposto(new BigDecimal("6"));
-        configuracao.setPercentualTaxa(new BigDecimal("4"));
         configuracao.setMargemAlvo(new BigDecimal("30"));
+        site = new CanalVenda(Canal.SITE, new BigDecimal("4"), BigDecimal.ZERO);
 
         produto = new Produto("Produto de teste", "produto-de-teste");
         produto.setPrecoVenda(new BigDecimal("50.00"));
@@ -66,7 +70,7 @@ class CalculadoraDeCustoTest {
         variante.definirFilamento(pecaA, branco);
         variante.definirFilamento(pecaB, marrom);
 
-        CustoProducao custo = calculadora.calcular(produto, variante, configuracao);
+        CustoProducao custo = calculadora.calcular(produto, variante, configuracao, site);
 
         // Impressão: 2 × 45 + 30 = 120 min = 2 h
         assertThat(custo.energia()).isEqualByComparingTo("0.14");      // 2 h × 0,08 kW × 0,90 = 0,144
@@ -86,7 +90,7 @@ class CalculadoraDeCustoTest {
         Variante variante = new Variante(produto, "Só branco", "SKU-2");
         variante.definirFilamento(pecaA, branco);
 
-        CustoProducao custo = calculadora.calcular(produto, variante, configuracao);
+        CustoProducao custo = calculadora.calcular(produto, variante, configuracao, site);
 
         assertThat(custo.completo()).isFalse();
         assertThat(custo.material()).isEqualByComparingTo("2.00"); // só a peça A entra
@@ -96,6 +100,44 @@ class CalculadoraDeCustoTest {
     void semPrecoSugeridoQuandoPercentuaisChegamA100() {
         configuracao.setMargemAlvo(new BigDecimal("90"));
 
-        assertThat(CalculadoraDeCusto.precoSugerido(new BigDecimal("10.00"), configuracao)).isNull();
+        assertThat(CalculadoraDeCusto.precoSugerido(new BigDecimal("10.00"), site, configuracao)).isNull();
+    }
+
+    @Test
+    void taxaFixaDoCanalEntraNoPrecoSugerido() {
+        CanalVenda mercadoLivre = new CanalVenda(Canal.MERCADO_LIVRE, new BigDecimal("14"), new BigDecimal("6.50"));
+
+        // (24,39 + 6,50) / (1 - 0,30 - 0,06 - 0,14) = 30,89 / 0,50
+        assertThat(CalculadoraDeCusto.precoSugerido(new BigDecimal("24.39"), mercadoLivre, configuracao))
+                .isEqualByComparingTo("61.78");
+    }
+
+    @Test
+    void margemRealDescontaComissaoTaxaFixaImpostoECusto() {
+        CanalVenda mercadoLivre = new CanalVenda(Canal.MERCADO_LIVRE, new BigDecimal("14"), new BigDecimal("6.50"));
+
+        MargemCanal margem = calculadora.margemNoCanal(new BigDecimal("60.00"), true, new BigDecimal("24.39"),
+                mercadoLivre, configuracao);
+
+        assertThat(margem.comissao()).isEqualByComparingTo("8.40");   // 60 × 14%
+        assertThat(margem.taxaFixa()).isEqualByComparingTo("6.50");
+        assertThat(margem.imposto()).isEqualByComparingTo("3.60");    // 60 × 6%
+        assertThat(margem.recebido()).isEqualByComparingTo("41.50");  // 60 - 8,40 - 6,50 - 3,60
+        assertThat(margem.margem().valor()).isEqualByComparingTo("17.11");      // 41,50 - 24,39
+        assertThat(margem.margem().percentual()).isEqualByComparingTo("28.52"); // 17,11 / 60
+        assertThat(margem.precoSugerido()).isEqualByComparingTo("61.78");
+        assertThat(margem.precoDigitado()).isTrue();
+    }
+
+    @Test
+    void comPrecoSugeridoAMargemRealFicaNaMargemAlvo() {
+        CanalVenda shopee = new CanalVenda(Canal.SHOPEE, new BigDecimal("20"), new BigDecimal("4.00"));
+        BigDecimal sugerido = CalculadoraDeCusto.precoSugerido(new BigDecimal("24.39"), shopee, configuracao);
+
+        MargemCanal margem = calculadora.margemNoCanal(sugerido, false, new BigDecimal("24.39"), shopee, configuracao);
+
+        assertThat(sugerido).isEqualByComparingTo("64.52"); // 28,39 / 0,44
+        // A diferença para os 30% é só o arredondamento dos centavos.
+        assertThat(margem.margem().percentual()).isEqualByComparingTo("30.01");
     }
 }

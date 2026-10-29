@@ -1,5 +1,5 @@
 /**
- * Formulário do produto, em abas: Dados, Peças, Variantes, Custo, Imagens e Origem do modelo.
+ * Formulário do produto, em abas: Dados, Peças, Variantes, Custo, Canais, Imagens e Origem do modelo.
  * Toda alteração devolve o produto completo da API (com custo recalculado e avisos), e a tela é
  * redesenhada a partir dele, na mesma aba.
  */
@@ -19,6 +19,7 @@ const ABAS = [
     ['pecas', 'Peças'],
     ['variantes', 'Variantes'],
     ['custo', 'Custo'],
+    ['canais', 'Canais'],
     ['imagens', 'Imagens'],
     ['origem', 'Origem do modelo'],
 ];
@@ -92,6 +93,7 @@ function desenhar() {
         pecas: abaPecas,
         variantes: abaVariantes,
         custo: abaCusto,
+        canais: abaCanais,
         imagens: abaImagens,
         origem: abaOrigem,
     }[ativa]();
@@ -463,6 +465,60 @@ function formularioComponente(componente, area) {
             componente ? 'Componente salvo.' : 'Componente adicionado.');
     });
     return form;
+}
+
+// ===================== Canais de venda =====================
+
+/**
+ * Preço no Mercado Livre e na Shopee (o do site é o preço de venda, na aba Dados) e a margem real de cada
+ * variante em cada canal: preço − comissão − taxa fixa − imposto − custo. Sem preço digitado, vale o
+ * sugerido (o maior entre as variantes).
+ */
+function abaCanais() {
+    const marketplaces = produto.precosCanal.filter(p => p.canal !== 'SITE');
+    // Nomes iguais aos da API (precos[0].preco...), para os erros do servidor aparecerem no campo certo.
+    const form = el('form', {},
+        el('div', {class: 'row'}, marketplaces.map((p, i) => el('div', {class: 'col-sm-6 col-md-4'},
+            campo(`Preço no ${p.nome} (R$)`, entradaDecimal(`precos[${i}].preco`, {min: 0.01,
+                value: p.digitado ? p.preco : '', placeholder: p.preco === null ? '' : `sugerido: ${numero(p.preco)}`}),
+            `Comissão ${percentual(p.comissaoPercentual)} + ${reais(p.taxaFixa)} por unidade. Vazio = preço sugerido.`)))),
+        el('button', {class: 'btn btn-primary', type: 'submit', texto: 'Salvar preços dos canais'}));
+
+    aoEnviar(form, async () => {
+        const precos = marketplaces.map((p, i) => ({canal: p.canal, preco: numeroDe(form, `precos[${i}].preco`)}));
+        atualizar(await api.put(`/api/admin/produtos/${produto.id}/precos-canal`, {precos}), 'Preços dos canais salvos.');
+    });
+
+    return el('div', {},
+        el('p', {class: 'af-subtitulo'}, 'O preço do site é o preço de venda (aba Dados). Comissão e taxa de cada canal ficam em ',
+            el('a', {href: 'configuracoes.html', texto: 'Configurações'}), '.'),
+        form,
+        produto.variantes.length === 0 ? el('div', {class: 'mt-3'}, vazio('Cadastre peças e variantes para ver a margem real.'))
+            : produto.variantes.map(tabelaCanais));
+}
+
+function tabelaCanais(variante) {
+    const linhas = [
+        ['Preço', c => el('span', {}, reais(c.preco), c.precoDigitado ? null : el('span', {}, ' ', badge('sugerido', 'azure')))],
+        ['Comissão', c => `− ${reais(c.comissao)}`],
+        ['Taxa fixa', c => `− ${reais(c.taxaFixa)}`],
+        ['Imposto', c => `− ${reais(c.imposto)}`],
+        ['Recebido', c => reais(c.recebido)],
+        ['Custo', () => `− ${reais(variante.custo.total)}`],
+    ];
+    return el('div', {class: 'mt-4'},
+        el('h4', {}, variante.nome, ' ', el('span', {class: 'af-subtitulo', texto: `SKU ${variante.sku}`}),
+            variante.custo.completo ? null : el('span', {}, ' ', badge('custo incompleto', 'yellow'))),
+        el('div', {class: 'table-responsive'}, el('table', {class: 'table table-sm'},
+            el('thead', {}, el('tr', {}, el('th'), variante.canais.map(c => el('th', {class: 'text-end', texto: c.nome})))),
+            el('tbody', {},
+                linhas.map(([rotulo, valor]) => el('tr', {}, el('td', {texto: rotulo}),
+                    variante.canais.map(c => el('td', {class: 'text-end af-tabular'}, valor(c))))),
+                el('tr', {class: 'fw-bold'}, el('td', {texto: 'Margem real'}),
+                    variante.canais.map(c => el('td', {class: 'text-end af-tabular' + (c.margem.valor < 0 ? ' text-danger' : ''),
+                        texto: `${reais(c.margem.valor)} (${percentual(c.margem.percentual)})`}))),
+                el('tr', {}, el('td', {texto: 'Preço sugerido'}),
+                    variante.canais.map(c => el('td', {class: 'text-end af-tabular', texto: reais(c.precoSugerido)})))))));
 }
 
 // ===================== Imagens =====================
