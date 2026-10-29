@@ -858,7 +858,8 @@ main {
 .rodape {
     background: var(--areia);
     border-top: 1px solid var(--borda);
-    padding: 2rem 0 1rem;
+    /* Embaixo, folga para o botão flutuante do chat não cobrir o fim da página. */
+    padding: 2rem 0 5rem;
     font-size: .95rem;
 }
 
@@ -892,6 +893,134 @@ main {
     font-size: .85rem;
 }
 
+/* ---------- Chat de atendimento ---------- */
+
+/* Botão flutuante neutro: a cor de destaque continua só nos botões de compra. */
+.chat-botao {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 50;
+    box-shadow: var(--sombra);
+}
+
+.chat-botao[hidden] {
+    display: none;
+}
+
+/* No celular, ocupa a parte de baixo da tela inteira. */
+.chat-janela {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    max-height: 85vh;
+    background: var(--superficie);
+    border-top: 1px solid var(--borda);
+    border-radius: var(--raio) var(--raio) 0 0;
+    box-shadow: 0 -4px 24px rgba(43, 36, 32, .14);
+}
+
+.chat-janela[hidden] {
+    display: none;
+}
+
+.chat-topo {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .8rem 1rem;
+    border-bottom: 1px solid var(--borda);
+}
+
+.chat-topo h2 {
+    font-size: 1.1rem;
+    margin: 0;
+}
+
+.chat-topo p {
+    margin: .15rem 0 0;
+    font-size: .8rem;
+}
+
+.chat-fechar {
+    flex-shrink: 0;
+    padding: .4rem .9rem;
+}
+
+.chat-mensagens {
+    flex: 1;
+    min-height: 12rem;
+    overflow-y: auto;
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+}
+
+.chat-item {
+    display: flex;
+    flex-direction: column;
+    gap: .4rem;
+}
+
+.chat-balao {
+    margin: 0;
+    padding: .55rem .8rem;
+    border-radius: 14px;
+    max-width: 85%;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.chat-cliente {
+    align-self: flex-end;
+    background: var(--escuro);
+    color: var(--fundo);
+}
+
+.chat-loja {
+    align-self: flex-start;
+    background: var(--areia);
+}
+
+.chat-status {
+    margin: 0;
+    color: var(--suave);
+    font-size: .9rem;
+}
+
+.chat-situacao .aviso {
+    margin: 0;
+}
+
+.chat-situacao .aviso p {
+    margin: 0 0 .5rem;
+}
+
+.chat-situacao .aviso p:last-child {
+    margin: 0;
+}
+
+.chat-formulario {
+    display: flex;
+    align-items: flex-end;
+    gap: .5rem;
+    padding: .75rem 1rem;
+    border-top: 1px solid var(--borda);
+}
+
+.chat-formulario textarea {
+    flex: 1;
+    min-height: 44px;
+    max-height: 8rem;
+    resize: none;
+}
+
 /* ---------- Telas maiores ---------- */
 
 @media (min-width: 640px) {
@@ -901,6 +1030,17 @@ main {
 
     .selos {
         grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .chat-janela {
+        left: auto;
+        right: 16px;
+        bottom: 16px;
+        width: 24rem;
+        max-height: min(36rem, calc(100vh - 32px));
+        border: 1px solid var(--borda);
+        border-radius: var(--raio);
+        box-shadow: var(--sombra);
     }
 }
 

@@ -6,6 +6,7 @@
 import {dadosDaLoja} from './api.js';
 import {el} from './dom.js';
 import {totalDeItens, aoAlterar} from './carrinho.js';
+import {montarChat} from './chat.js';
 
 const MENU = [
     ['inicio', 'Início', '/'],
@@ -33,7 +34,10 @@ const PERGUNTAS = [
         'Não. Cada parte é impressa na sua própria cor e as partes são encaixadas.'],
 ];
 
-/** Monta faixa, cabeçalho e rodapé ao redor do <main id="conteudo"> e devolve o nome da loja. */
+/**
+ * Monta faixa, cabeçalho e rodapé ao redor do <main id="conteudo">, mais a janela de chat de atendimento,
+ * e devolve o nome da loja.
+ */
 export async function montarLayout(paginaAtiva) {
     const main = document.getElementById('conteudo');
     const loja = await dadosDaLoja();
@@ -43,6 +47,7 @@ export async function montarLayout(paginaAtiva) {
         faixaAvisos(),
         cabecalho(loja.nome, paginaAtiva));
     main.after(rodape(loja.nome));
+    montarChat();
     return loja.nome;
 }
 

@@ -10,8 +10,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Conta, em memória, quantas criações (encomendas, pedidos) cada IP fez na última hora. A chave
- * leva um prefixo ("encomenda:", "pedido:"), para cada limite ser contado à parte.
+ * Conta, em memória, quantas criações (encomendas, pedidos, perguntas do chat) cada IP fez na última
+ * hora. A chave leva um prefixo ("encomenda:", "pedido:", "chat:"), para cada limite ser contado à parte.
  *
  * <p>Decisão: o IP <b>não é gravado no banco</b> (é dado pessoal, pela LGPD). O custo é que a
  * contagem zera se a aplicação reiniciar e não é compartilhada entre várias instâncias, o que é

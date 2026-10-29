@@ -20,6 +20,10 @@ AMS: uma cor por peça; produtos coloridos são montados com peças encaixadas).
   testes), para pedidos e para o sinal das encomendas. Webhook com assinatura conferida e
   idempotente, status sempre consultado na API do Mercado Pago, valor divergente recusado,
   alertas no painel e reembolso registrado à mão. A loja nunca vê dados de cartão.
+- **Etapa 7:** chat de atendimento na vitrine com o agente de IA (outro projeto, FAQ e depois Claude). O
+  navegador fala só com a loja, que guarda o histórico, limita por conversa e por IP, repassa a pergunta ao
+  agente com a chave e consulta a resposta. Posição estimada na fila e mensagens amigáveis para limite,
+  fila cheia, agente fora do ar e erro.
 
 ## Pré-requisitos
 
@@ -67,6 +71,8 @@ Spring Boot, e está no `.gitignore` (nunca deve ser versionado).
 | `MERCADO_PAGO_WEBHOOK_SECRET` | Assinatura secreta dos webhooks (*Suas integrações > Webhooks*). Vazio = toda notificação é recusada |
 | `MERCADO_PAGO_TESTE`     | `true` (padrão) = credenciais de teste (página de testes do Checkout Pro); `false` = produção |
 | `LOJA_URL_PUBLICA`       | Endereço público da loja (ex.: `https://almaforma.com.br`). Vira a URL de volta do cliente e, se for HTTPS, a URL do webhook (padrão `http://localhost:8080`) |
+| `AGENTE_URL`             | Endereço do agente de atendimento, sem barra no fim (o túnel até ele, ex.: `https://agente.seudominio.com`). Vazio = o chat responde que o atendimento está indisponível |
+| `AGENTE_KEY`             | A mesma `AGENTE_KEY` do `/etc/agente-ia.env` do servidor do agente (vai no cabeçalho `X-API-Key`) |
 
 Em produção, não use `.env`: defina essas mesmas variáveis no servidor. Variáveis reais do
 sistema têm prioridade sobre o `.env`.
@@ -496,6 +502,96 @@ Com as credenciais **de teste** configuradas (ver acima) e um produto publicado:
    Mercado Pago e registre o reembolso na cobrança: o alerta some.
 8. **Console (F12):** sem erros de script nem de CSP nas páginas de pedido e de acompanhamento.
 
+## Chat de atendimento (agente de IA)
+
+O agente é **outro projeto** (FastAPI no servidor `agente-ai`, em `/home/teste/atendimento`): responde pela
+FAQ quando tem certeza, senão pelo Claude Haiku, e devolve uma mensagem fixa com o contato humano se o
+Claude falhar ou o limite dele acabar. Ele escuta só em `127.0.0.1:8000`, então a loja na nuvem chega nele
+pelo **túnel da Cloudflare** (tarefa separada, ainda não feita).
+
+**Configurar:** em `.env`, `AGENTE_URL` (o endereço do túnel) e `AGENTE_KEY` (a mesma do agente). Reinicie:
+o log mostra *"Chat: agente de atendimento em …"*. Sem as duas, o log avisa e o chat responde que o
+atendimento está fora do ar.
+
+**Contrato conferido no código do agente** (`api.py` e `fila.py`, em 29/10/2026):
+
+| Rota | Entrada | Saída |
+|------|---------|-------|
+| `POST /perguntas` (com `X-API-Key`) | `{texto (até 2000), usuario_id (1 a 100), historico: [{pergunta, resposta}] (até 10 pares)}` | 202 `{id}`; **429** fila cheia (com `Retry-After: 5`); 401 chave errada; 422 entrada inválida |
+| `GET /perguntas/{id}` (com `X-API-Key`) | — | `{status, resposta, origem, tempo_ms}`; **404** desconhecida ou expirada (30 min, ou o agente reiniciou: a fila é em memória) |
+| `GET /saude` | — | 200 `{"status":"ok"}`, sem chave |
+
+- `status`: `na_fila`, `processando`, `concluido` ou `erro` (exceção no worker; `resposta` vem nula).
+- `origem`: `faq`, `claude` ou `indisponivel`. **Limite diário e orçamento do agente não são erro:** chegam
+  como `concluido` com `origem: indisponivel` e a mensagem fixa, que o chat mostra como resposta.
+- Respostas da **FAQ já saem `concluido`** no envio, sem passar pela fila.
+- O agente usa só os **2 últimos pares** do histórico e troca e-mail, CPF e telefone por marcadores antes de
+  mandar ao Claude.
+
+**Diferenças em relação ao contrato previsto:** o histórico é uma lista de pares `{pergunta, resposta}` (não
+de mensagens soltas); o agente **não informa a posição na fila** (a loja estima, ver abaixo); o limite do
+agente vem como resposta, não como erro.
+
+**Como funciona** (`POST /api/chat` e `GET /api/chat/{id}`):
+
+1. **Envio:** confere o limite por IP (30 por hora, em memória) e o da conversa (20 por hora, no banco;
+   perguntas que o agente recusou não contam). Grava a pergunta, monta o histórico (as 2 últimas trocas
+   respondidas pela FAQ ou pelo Claude, cortadas em 2000 caracteres) e manda ao agente com `X-API-Key`.
+   Logo depois consulta uma vez: resposta da FAQ já volta pronta.
+2. **Consulta:** a página pergunta a cada 2 s. Se a mensagem ainda está pendente, a loja consulta o agente e
+   grava o que mudou (com a linha travada, para duas abas não aplicarem duas vezes). Respondida ou com falha,
+   sai direto do banco. Se o agente não responder na consulta, a pergunta continua na fila e a página tenta
+   de novo.
+3. **Tempos limite:** 5 s para conectar e 30 s para responder (o agente leva até ~30 s no Claude).
+4. **Falhas:**
+   - fila cheia → 503 *"O atendimento está recebendo muitas perguntas agora…"*;
+   - fora do ar, demorou, chave recusada ou não configurado → 503 *"Nosso atendimento automático está fora do
+     ar no momento…"*;
+   - `erro` no agente → *"Não conseguimos responder a esta pergunta…"*;
+   - 404 do agente, ou mais de 30 min sem resposta → *"A resposta desta pergunta se perdeu…"*.
+
+   A pergunta fica gravada como `FALHOU` com o motivo, e o 503 devolve o token da conversa, para a nova
+   tentativa continuar nela.
+5. **Posição na fila (estimada):** a fila do agente tem 1 worker e segue a ordem de chegada. A loja conta as
+   perguntas dela ainda pendentes aceitas antes desta, menos as que vieram antes da última que se sabe ter
+   começado ou terminado pela fila. Aparece como *"há cerca de N perguntas antes dela"*. Pode errar **para
+   mais** (pergunta abandonada que já terminou, ou de outra origem), nunca para menos, e nunca passa do
+   tamanho da fila do agente (5).
+6. **Conversa:** anônima, com token aleatório de 256 bits guardado no `localStorage`. É o "usuário" do
+   agente: vai como `usuario_id = site-{id da conversa}` (o token não sai da loja, porque dá acesso ao
+   histórico). `GET /api/chat/conversas/{token}` devolve as 20 últimas mensagens, para a janela reabrir em
+   outra página.
+7. **Retenção:** uma rotina (a cada 6 h) apaga as conversas sem pergunta nova há **90 dias**.
+8. **Logs:** só IDs, status e motivos. Nunca o texto da pergunta ou da resposta, nem o corpo dos erros do
+   agente (o 422 do FastAPI repete a entrada, que pode ter e-mail, telefone ou CPF). Há teste para isso.
+
+**Janela de chat** (`static/js/loja/chat.js`, montada por `layout.js` em todas as páginas da vitrine): botão
+*"Dúvidas? Fale conosco"* no canto (neutro: a cor de destaque continua só nos botões de compra). No celular a
+janela ocupa a parte de baixo da tela; no computador, um painel no canto. Uma pergunta por vez (o botão
+mostra *Aguarde…*), Enter envia e Shift+Enter quebra a linha, Esc fecha. Mostra *Na fila* com a posição,
+*Escrevendo a resposta…*, a resposta, ou o aviso com **Tentar de novo**. Depois de ~5 minutos sem resposta,
+desiste com *"A resposta está demorando mais que o normal."* e o botão. A janela continua aberta ao trocar de
+página e avisa para não enviar CPF, senhas nem dados de cartão.
+
+## Roteiro manual de verificação do chat
+
+Com o túnel até o agente funcionando e `AGENTE_URL`/`AGENTE_KEY` no `.env`:
+
+1. **FAQ:** abra a vitrine, clique em *Dúvidas? Fale conosco* e pergunte algo que está no `faq.yaml`. A
+   resposta aparece quase na hora.
+2. **Claude:** pergunte algo fora da FAQ. Aparece *Na fila…* ou *Escrevendo a resposta…* e, em seguida, a
+   resposta (até ~30 s).
+3. **Histórico:** troque de página. A janela continua aberta, com as mensagens. Faça uma pergunta que dependa
+   da anterior (ex.: *"e em azul?"*): a resposta deve levar em conta a conversa.
+4. **Fora do ar:** no servidor, `sudo systemctl stop atendimento.service` e pergunte de novo: aparece o aviso
+   de fora do ar com *Tentar de novo*. Religue com `start` e clique no botão.
+5. **Limite:** mande 21 perguntas seguidas na mesma conversa: a 21ª mostra *"Você enviou muitas perguntas em
+   pouco tempo…"*, sem botão de tentar.
+6. **Logs:** pergunte *"meu e-mail é teste@exemplo.com"* e confira que o e-mail não aparece no log da loja
+   nem no `journalctl -u atendimento.service`.
+7. **Celular e console:** a janela não cobre os botões de compra e não rola para os lados; F12 → Console sem
+   erros de CSP.
+
 ## Endpoints
 
 ### Públicos (sem login)
@@ -524,6 +620,9 @@ Com as credenciais **de teste** configuradas (ver acima) e um produto publicado:
 | POST   | `/api/pedidos/{token}/pagamento/conferir` | `{"pagamentoId"}` opcional (o `payment_id` da URL de volta) → consulta na API do Mercado Pago e devolve o pedido atualizado (exige CSRF; 30 por IP por hora) |
 | POST   | `/api/pagamentos/webhook`           | Notificação do Mercado Pago (sem CSRF). 200 depois de aplicar, 401 com assinatura inválida, 503 se a API do Mercado Pago não respondeu |
 | POST   | `/api/funil`                        | `{"etapa": "PRODUTO_VISTO" \| "CARRINHO_ADICIONADO" \| "CHECKOUT_INICIADO"}` → 204 (exige CSRF) |
+| POST   | `/api/chat`                         | `{"conversa": "token ou vazio", "texto": "até 2000"}` → 202 `{id, conversa, pergunta, status, resposta?, origem?, aFrente?}` (exige CSRF). 429 acima do limite; 503 `{erro, motivo, conversa, id}` se o agente não aceitou |
+| GET    | `/api/chat/{id}`                    | Situação da pergunta: `status` (`NA_FILA`, `PROCESSANDO`, `RESPONDIDA` ou `FALHOU`), `resposta`, `origem` (`FAQ`, `CLAUDE` ou `INDISPONIVEL`), `aFrente` (estimativa, só na fila) e `aviso` (só em falha) |
+| GET    | `/api/chat/conversas/{token}`       | As 20 últimas mensagens da conversa, da mais antiga para a mais recente; 404 se não existe (ou já foi apagada) |
 
 Corpo de `POST /api/pedidos`:
 
@@ -772,6 +871,7 @@ src/main/java/br/com/loja/
 ├── cep/               # Consulta de CEP (ViaCEP)
 ├── frete/             # Cotação de frete (Melhor Envio), regra da caixa e cache das cotações
 ├── pagamento/         # Interface GatewayPagamento + Mercado Pago (Checkout Pro) e assinatura do webhook
+├── chat/              # Interface AgenteAtendimento + cliente HTTP do agente de IA
 └── config/            # Segurança, imagens, admin inicial e seed do perfil dev
 src/main/resources/
 ├── application.properties
@@ -1019,6 +1119,31 @@ src/main/resources/
    devolver o valor com juros quando o cliente parcelar, a cobrança vira DIVERGENTE e é preciso ajustar
    a regra (ex.: comparar `transaction_details` ou aceitar valor maior).
 
+### Etapa 7 (chat de atendimento)
+
+- **Contrato conferido no código do agente** (cópia de `/home/teste/atendimento` sem `venv`, `dados` e
+  chaves), e não só no documento do projeto. As diferenças estão em *Chat de atendimento*.
+- **Conversa anônima com token** (você escolheu), como os links de pedido e encomenda: o histórico continua
+  entre páginas e dias. Abrir uma conversa nova não fura o limite, porque o do IP segura.
+- **Limites de 20 perguntas por hora por conversa e 30 por IP** (você escolheu), configuráveis em
+  `loja.chat.*`. O agente tem os dele (10 chamadas ao Claude por usuário por dia e US$ 5 por mês).
+- **Posição na fila estimada no site** (você escolheu), sem mudar o agente: conta só para mais (ver
+  *Chat de atendimento*). Se o agente passar a devolver a posição, basta trocar a estimativa.
+- **Histórico apagado após 90 dias sem pergunta nova** (você escolheu): o texto pode ter dados pessoais.
+- **A pergunta é gravada antes de ir ao agente**, e a chamada fica fora da transação. Se o agente recusar,
+  ela fica como `FALHOU` com o motivo (dá para ver depois o que ficou sem resposta).
+- **Só 2 trocas vão de histórico**, porque o agente usa só as 2 últimas; mandar mais seria só mais dado
+  pessoal trafegando. A mensagem fixa de indisponível não entra no histórico.
+- **Uma consulta logo depois do envio:** respostas da FAQ saem prontas no agente e voltam já no POST.
+- **Falha na consulta não derruba a pergunta:** se o agente não responder num GET, a pergunta continua
+  pendente e a página tenta de novo. Só 404 do agente, `erro` ou mais de 30 min (a validade dos resultados
+  lá) viram falha.
+- **Rota extra `GET /api/chat/conversas/{token}`**, para a janela reabrir com as mensagens em outra página.
+  Não estava no pedido, mas sem ela a conversa sumiria da tela a cada troca de página.
+- **Uma pergunta por vez na janela:** a fila do agente é pequena (5) e tem 1 worker.
+- **Simulador do agente nos testes** (`AgenteSimulado`), no mesmo modelo do Melhor Envio: servidor HTTP do JDK
+  com o contrato do agente real (chave, 202/429/401/404, resultados por ID, demora).
+
 ### Dependências e por que cada uma existe
 
 | Dependência                     | Motivo                                                       |
@@ -1035,7 +1160,7 @@ src/main/resources/
 | `spring-boot-testcontainers` (teste)        | Liga o contêiner do PostgreSQL ao Spring automaticamente |
 | `testcontainers-postgresql` (teste)         | Sobe o PostgreSQL em Docker durante os testes    |
 
-As etapas 3, 2B, 4, 5 e 6 não adicionaram nenhuma dependência Java. O painel (3A) usa o **Tabler 1.6.1
+As etapas 3, 2B, 4, 5, 6 e 7 não adicionaram nenhuma dependência Java. O painel (3A) usa o **Tabler 1.6.1
 (MIT)**, copiado para `static/admin/vendor/` (CSS e JS já compilados, sem Node.js nem etapa de build).
 
 ## Pendências conhecidas
@@ -1068,3 +1193,11 @@ As etapas 3, 2B, 4, 5 e 6 não adicionaram nenhuma dependência Java. O painel (
   configure `server.forward-headers-strategy=native` (ou `framework`) **somente se** o proxy for
   confiável e sobrescrever o `X-Forwarded-For`. Sem proxy, não ative: o cliente poderia forjar o IP.
 - E-mail real no lugar do `NotificadorLog`.
+- **Túnel da Cloudflare até o agente** (sem ele, a loja na nuvem não alcança o `127.0.0.1:8000` do servidor
+  de casa) e preencher `AGENTE_URL`/`AGENTE_KEY`.
+- No agente: preencher `NOME_LOJA` e `CONTATO_HUMANO` (a mensagem fixa de indisponível mostra o contato) e
+  o `faq.yaml`.
+- Tela no painel para ver as conversas do chat e as perguntas que ficaram sem resposta (hoje só no banco).
+- Posição exata na fila: exigiria o agente devolver a posição no `GET /perguntas/{id}`.
+- A fila do agente é em memória: se ele reiniciar, as perguntas pendentes se perdem (o chat mostra *"se
+  perdeu"* e o botão de tentar de novo).

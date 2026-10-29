@@ -57,6 +57,9 @@ public class SecurityConfig {
                         // Pagamento pelo token do link: abrir a página do gateway e conferir ao voltar.
                         .requestMatchers(HttpMethod.POST, "/api/pedidos/*/pagamento", "/api/pedidos/*/pagamento/conferir",
                                 "/api/encomendas/*/pagamento", "/api/encomendas/*/pagamento/conferir").permitAll()
+                        // Chat de atendimento: enviar a pergunta, consultar a resposta e reabrir a conversa pelo token.
+                        .requestMatchers(HttpMethod.POST, "/api/chat").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/chat/*", "/api/chat/conversas/*").permitAll()
                         // Webhook do gateway: sem login; a autenticidade vem da assinatura (ver MercadoPagoGateway).
                         .requestMatchers(HttpMethod.POST, "/api/pagamentos/webhook").permitAll()
                         .requestMatchers("/api/admin/**").hasRole(AdministradorUserDetailsService.PAPEL_ADMIN)

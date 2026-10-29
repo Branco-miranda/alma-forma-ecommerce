@@ -32,6 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <p>O Melhor Envio é o {@link MelhorEnvioSimulado}: um servidor HTTP local que volta à resposta
  * padrão (PAC R$ 25,00 em 7 dias; SEDEX R$ 41,90 em 3 dias) antes de cada teste. O Mercado Pago é o
  * {@link MercadoPagoSimulado}: cria páginas de pagamento e devolve os pagamentos que cada teste cadastrar.
+ * O agente do chat é o {@link AgenteSimulado}, com o mesmo contrato HTTP do agente real.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -57,18 +58,20 @@ public abstract class TesteDeIntegracao {
     /** Um só para a suíte inteira (o contexto do Spring também é um só). */
     protected static final MelhorEnvioSimulado MELHOR_ENVIO = MelhorEnvioSimulado.iniciar();
     protected static final MercadoPagoSimulado MERCADO_PAGO = MercadoPagoSimulado.iniciar();
+    protected static final AgenteSimulado AGENTE = AgenteSimulado.iniciar();
 
     @DynamicPropertySource
     static void apontarParaOSimulador(DynamicPropertyRegistry registro) {
         registro.add("loja.frete.melhor-envio.url-sandbox", MELHOR_ENVIO::url);
         registro.add("loja.pagamentos.mercado-pago.url-api", MERCADO_PAGO::url);
+        registro.add("loja.chat.agente.url", AGENTE::url);
     }
 
     @BeforeEach
     void limparBanco() {
         // CASCADE apaga também imagens, peças, variantes, componentes e tudo o que pertence às encomendas.
-        jdbcTemplate.execute("TRUNCATE TABLE fila_producao, pedidos, encomendas, produtos, filamentos, funil_contagens "
-                + "RESTART IDENTITY CASCADE");
+        jdbcTemplate.execute("TRUNCATE TABLE fila_producao, pedidos, encomendas, produtos, filamentos, funil_contagens, "
+                + "chat_conversas RESTART IDENTITY CASCADE");
         jdbcTemplate.update("""
                 UPDATE configuracoes SET potencia_media_w = 80.00, preco_kwh = 0.90, volume_largura_mm = 180.00,
                        volume_profundidade_mm = 180.00, volume_altura_mm = 180.00, valor_hora_maquina = 1.50,
@@ -80,6 +83,7 @@ public abstract class TesteDeIntegracao {
         jdbcTemplate.update("UPDATE frete_reserva SET valor = 25.00, prazo_dias = 7");
         MELHOR_ENVIO.reiniciar();
         MERCADO_PAGO.reiniciar();
+        AGENTE.reiniciar();
         cacheDeCotacoes.limpar();
         // O limite por IP fica em memória; zera para um teste não esbarrar no limite de outro.
         limitadorPorIp.limpar();

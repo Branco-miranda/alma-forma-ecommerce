@@ -1,11 +1,13 @@
 package br.com.loja.controller;
 
 import br.com.loja.cep.CepIndisponivelException;
+import br.com.loja.dto.ErroChatResposta;
 import br.com.loja.dto.ErroFilamentoInsuficienteResposta;
 import br.com.loja.dto.ErroResposta;
 import br.com.loja.dto.ErroValidacaoResposta;
 import br.com.loja.pagamento.NotificacaoInvalidaException;
 import br.com.loja.pagamento.PagamentoIndisponivelException;
+import br.com.loja.service.excecao.AtendimentoIndisponivelException;
 import br.com.loja.service.excecao.CampoInvalidoException;
 import br.com.loja.service.excecao.ConflitoException;
 import br.com.loja.service.excecao.FilamentoInsuficienteException;
@@ -74,6 +76,13 @@ public class TratadorDeErros {
     public ErroResposta pagamentoIndisponivel(PagamentoIndisponivelException e) {
         return new ErroResposta("Não conseguimos abrir o pagamento agora. Tente de novo em instantes "
                 + "ou fale conosco pelo WhatsApp.");
+    }
+
+    /** O agente do chat não aceitou a pergunta: o texto já vem pronto para o cliente. */
+    @ExceptionHandler(AtendimentoIndisponivelException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public ErroChatResposta atendimentoIndisponivel(AtendimentoIndisponivelException e) {
+        return new ErroChatResposta(e.getMessage(), e.getMotivo(), e.getConversa(), e.getMensagemId());
     }
 
     /** Webhook sem assinatura válida. */
