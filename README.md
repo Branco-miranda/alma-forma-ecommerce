@@ -19,7 +19,9 @@ HTML/CSS/JavaScript puro, Testcontainers e Docker.
   sugerido calculados por variante.
 - **Marketplaces:** margem real por canal (site, Mercado Livre e Shopee) e exportação CSV para o
   Bling, ainda sem integração por API.
-- **Atendimento:** chat na vitrine ligado a um agente de IA, que é um projeto separado.
+- **Atendimento:** chat na vitrine ligado a um
+  [agente de IA](https://github.com/Branco-miranda/home-server-support-agent), outro projeto meu, que
+  responde pela FAQ e, se precisar, pelo Claude.
 
 ## Destaques técnicos
 
