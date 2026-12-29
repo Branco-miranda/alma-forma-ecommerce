@@ -1,7 +1,41 @@
-# Alma Forma — back-end
+# Alma Forma — loja de produtos impressos em 3D
 
-Back-end da **Alma Forma**, loja virtual de produtos impressos em 3D numa Bambu Lab A1 mini (sem
-AMS: uma cor por peça; produtos coloridos são montados com peças encaixadas).
+Loja virtual da **Alma Forma**, com vitrine, checkout e painel administrativo, para produtos
+impressos em 3D numa Bambu Lab A1 mini (sem AMS: uma cor por peça; produtos coloridos são montados
+com peças encaixadas).
+
+**Tecnologias:** Java 21, Spring Boot 4, Spring Security, Spring Data JPA, PostgreSQL, Flyway,
+HTML/CSS/JavaScript puro, Testcontainers e Docker.
+
+## O que o projeto faz
+
+- **Vitrine:** catálogo com busca, variantes de cor, carrinho, checkout como convidado e
+  acompanhamento do pedido por link.
+- **Pedidos:** reserva de estoque, histórico de status e encomendas personalizadas com orçamento,
+  aprovação do cliente e sinal.
+- **Frete e pagamento:** cotação pelo Melhor Envio, com tabela de reserva se o serviço falhar, e Pix
+  ou cartão pelo Mercado Pago (Checkout Pro). A loja nunca recebe dados de cartão.
+- **Painel administrativo:** produtos, filamentos, fila de produção, pedidos, e custo e preço
+  sugerido calculados por variante.
+- **Marketplaces:** margem real por canal (site, Mercado Livre e Shopee) e exportação CSV para o
+  Bling, ainda sem integração por API.
+- **Atendimento:** chat na vitrine ligado a um agente de IA, que é um projeto separado.
+
+## Destaques técnicos
+
+- Rotas `/api/**` negadas por padrão; cada rota pública é liberada explicitamente.
+- Dinheiro sempre em `BigDecimal` / `NUMERIC(12,2)`.
+- Webhook de pagamento com assinatura HMAC-SHA256 conferida e processamento idempotente; o status é
+  sempre consultado na API do gateway.
+- Esquema do banco versionado com migrações Flyway.
+- Testes de integração com PostgreSQL real (Testcontainers) e serviços externos simulados.
+- Preparo para produção: bloqueio de tentativas de login, cabeçalhos de segurança, anonimização de
+  dados (LGPD), Dockerfile e backup do banco.
+
+**Situação:** em preparação para o lançamento; veja o
+[checklist de pré-lançamento](#checklist-de-pré-lançamento).
+
+## Histórico de etapas
 
 - **Etapa 1:** projeto Spring Boot, PostgreSQL com Flyway, login do administrador.
 - **Etapa 2:** produtos, imagens, rotas do admin e rotas públicas da vitrine.
